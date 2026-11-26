@@ -5,6 +5,49 @@ Format: [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/)
 
 ---
 
+## [3.9.0] - 26.11.2026
+
+### Eklendi
+- Kroki sekmesi: Kroki diyagram editörü (draw.io uyumlu) uygulama içinde açılır.
+  - Kaydet, Aç ve Dışa aktar (PNG, SVG, .drawio) doğrudan diske çalışır; varsayılan klasör `Documents/Kroki` (kullanıcı klasöründe).
+  - Açık diyagram otomatik saklanır ve uygulama yeniden açılınca geri gelir (`data/kroki-webview`).
+  - `data/kroki.html` konursa paketteki sürüm yerine o kullanılır; yeni Kroki sürümü derlemeden denenebilir.
+  - Sekme ilk açıldığında yüklenir; JavaScript hataları `data/kroki.log` dosyasına yazılır.
+  - Klavye kısayolları (Ctrl+Z/Y/A/D/S/O, Delete, ok tuşları, zoom) çalışır: JavaFX WebKit tuş olaylarında
+    boş gelen `key`/`code` alanları `keyCode`'dan doldurulur.
+
+## [3.8.0] - 30.10.2026
+
+### Eklendi
+- Git
+  - "Cookie File Update" butonu: Stash (F5) oturum cookie'si tek tıkla yenilenir.
+    Credentials sekmesindeki Dev ortamının `stash` kaydıyla (yoksa URL'sinde "stash" geçen ilk kayıt; URL = Stash adresi,
+    kullanıcı adı, şifre) arka planda giriş yapılır,
+    SMS kodu Phone Link bildiriminden otomatik yakalanır (gelmezse elle giriş diyaloğu),
+    oluşan `MRHSession`/`LastMRH_Session` çerezleri git'in `http.cookiefile` dosyasına yazılır
+    (ayar yoksa `data/cookiefile.txt` yazılıp git config'e set edilir). Kaydın URL'si bir repo adresiyse
+    (`.../git/scm/proje/repo.git`) sonuç `git ls-remote` ile doğrulanır.
+  - Git sekmesi toast'ları ✖/⚠ ile başlayınca kırmızı gösterilir.
+
+### Düzeltildi
+- VPN
+  - FortiClient: tıklama ve yazmadan önce pencerenin odakta olduğu doğrulanır; odak alınamazsa `FOCUS_LOST` hatası verilir ve hiçbir şey yazılmaz.
+  - FortiClient: SMS kodu Enter'dan önce Token alanında kontrol edilir; alan boşsa yeniden yazılır, yine boşsa `OTP_NOT_TYPED` hatası verilir.
+
+## [3.7.0] - 29.10.2026
+
+### Eklendi
+- VPN
+  - VPN sekmesi eklendi: sahalar (FortiClient tüneli veya GlobalProtect portalı), kullanıcı adı/şifre `data/vpn-sites.json` içinde tutulur.
+  - Tek tıkla saha geçişi: mevcut VPN kesilir, hedef istemci açılır, kimlik bilgileri girilir, SMS kodu alınır, bağlantı doğrulanır.
+  - SMS kodu Phone Link (Telefon Bağlantısı) bildirimlerinden otomatik yakalanır; gelmezse elle giriş diyaloğu.
+  - Bağlantı durumu VPN sanal adaptörlerinden (`Get-NetAdapter`) 15 sn'de bir okunur; isteğe bağlı kontrol host'u ile hangi sahanın bağlı olduğu kesinleştirilir.
+  - Dry-run modu: hiçbir şey yapmadan akış loglanır.
+  - İstemciler `resources/vpn/*.ps1` PowerShell betikleriyle sürülür (GlobalProtect: Win32 kontrolleri, FortiClient: klavye/fare otomasyonu).
+  - Faz 0 keşif betikleri: `resources/vpn/spike/uia-dump.ps1`, `otp-capture-test.ps1`.
+- `data/` klasörü `.gitignore`'a alındı.
+- VPN sahaları kodda tutulmaz; `data/vpn-sites.json` yoksa boş liste ile başlanır, sahalar sekmeden eklenir.
+
 ## [3.6.0] - 17.08.2026
 
 ### [Eklendi]

@@ -1,0 +1,2508 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kroki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
+<style>
+/*
+VOICE: a precise drafting tool; quiet chrome so the drawing is the loudest thing on screen.
+IDEA: a drafting table: a clean sheet in the middle, pinned palettes on either side.
+PICTURE: the live canvas itself, opening on a worked example diagram.
+COLOUR and TYPE: white and ink #101418, slate for secondary, one warm yellow #ffd84a for the active thing; Manrope.
+LAYOUT: menu bar on top, shape library left, canvas centre, format panel right, page tabs below.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1317);--bar:light-dark(#ffffff,#151a20);--side:light-dark(#fbfbfc,#13181d);
+  --ink:light-dark(#101418,#e9ecef);--mute:light-dark(#5b6573,#9aa4b1);--faint:light-dark(#8a93a0,#6f7a87);
+  --line:light-dark(#e4e7eb,#262d36);--line2:light-dark(#d3d8de,#333c47);--hov:light-dark(#f0f2f4,#1e252d);--press:light-dark(#e6e9ed,#262e37);
+  --acc:#ffd84a;--acc2:#f5c518;--accink:#101418;--danger:light-dark(#c62f3a,#ff6b74);
+  --shadow:0 10px 30px rgba(16,20,24,.14),0 2px 6px rgba(16,20,24,.08);
+  --r:8px;--ui:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+svg{display:block}
+[hidden]{display:none!important}
+kbd{font:600 12px/1 var(--ui);color:var(--mute);background:var(--hov);border:1px solid var(--line);border-radius:5px;padding:2px 5px;white-space:nowrap}
+
+#app{display:grid;height:100vh;height:100dvh;grid-template-columns:236px minmax(0,1fr) 272px;grid-template-rows:52px minmax(0,1fr) 36px;
+  grid-template-areas:"top top top" "lib stage panel" "lib bottom panel"}
+#top{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--bar);border-bottom:1px solid var(--line);z-index:5}
+.brand{display:flex;align-items:center;gap:8px;flex:0 1 250px}
+.mark{flex:none}
+#docname{border:1px solid transparent;background:none;font-weight:700;font-size:15px;padding:5px 7px;border-radius:6px;width:100%;text-overflow:ellipsis}
+#docname:hover{border-color:var(--line)}#docname:focus{border-color:var(--line2);background:var(--bg);outline:none}
+.menus{display:flex;gap:1px}
+.mbtn{padding:6px 10px;border-radius:6px;font-weight:600;color:var(--mute)}
+.mbtn:hover,.mbtn.on{background:var(--hov);color:var(--ink)}
+.tools{display:flex;align-items:center;gap:2px;margin-left:8px}
+.ib{width:34px;height:34px;display:grid;place-items:center;border-radius:7px;color:var(--ink);flex:none}
+.ib:hover:not(:disabled){background:var(--hov)}.ib:active:not(:disabled){background:var(--press)}
+.ib svg,.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib svg .bgf{fill:var(--bar)}
+.ib.sm{width:28px;height:28px}.ib.sm svg{width:16px;height:16px}
+.sep{width:1px;height:20px;background:var(--line);margin:0 5px}
+.zv{min-width:52px;height:30px;border-radius:6px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
+.zv:hover{background:var(--hov);color:var(--ink)}
+.right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.savest{font-size:13px;color:var(--mute);white-space:nowrap}
+.savest.dirty::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc2);margin-right:6px;vertical-align:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.btn.acc{background:var(--acc);color:var(--accink)}.btn.acc:hover{background:var(--acc2)}
+.btn.ghost{border-color:var(--line2);background:var(--bar)}.btn.ghost:hover:not(:disabled){background:var(--hov)}
+.btn.danger{background:var(--danger);color:#fff}.btn.ghost.danger{background:none;color:var(--danger);border-color:var(--line2)}
+.btn.wide{width:100%}
+.only-narrow{display:none}
+
+/* library */
+#lib{grid-area:lib;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.search{position:relative;padding:10px 10px 6px}
+.search svg{position:absolute;left:20px;top:50%;margin-top:2px;transform:translateY(-50%);width:16px;height:16px;fill:none;stroke:var(--faint);stroke-width:2}
+#libq{width:100%;height:36px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);padding:0 10px 0 32px;font-size:14px}
+#libq:focus{outline:none;border-color:var(--ink)}
+#libList{overflow:auto;flex:1;padding:0 6px 8px}
+#libList details{border-bottom:1px solid var(--line);padding:4px 0}
+#libList summary{list-style:none;cursor:pointer;font-weight:700;font-size:13px;color:var(--mute);padding:8px 6px;display:flex;align-items:center;gap:6px;border-radius:6px}
+#libList summary::before{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 2px;transition:transform .15s}
+#libList details:not([open]) summary::before{transform:rotate(-45deg);margin-bottom:0}
+#libList summary::-webkit-details-marker{display:none}
+#libList summary:hover{color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px 2px 6px}
+.li{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;color:var(--ink);border:1px solid transparent;touch-action:none}
+.li:hover{background:var(--bg);border-color:var(--line2)}
+.li svg{width:38px;height:38px;overflow:visible}
+.none{color:var(--mute);padding:14px 8px;margin:0}
+.libnote{margin:0;padding:8px 14px 12px;font-size:13px;color:var(--faint);border-top:1px solid var(--line)}
+.dragghost{position:fixed;z-index:50;width:60px;height:60px;transform:translate(-50%,-50%);pointer-events:none;color:var(--ink);opacity:.55;display:grid;place-items:center;background:var(--bar);border-radius:10px;box-shadow:var(--shadow)}
+.dragghost.ok{opacity:.95}.dragghost svg{width:44px;height:44px;overflow:visible}
+
+/* stage */
+#stage{grid-area:stage;position:relative;overflow:hidden;background:#fff}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+#cv .nd{cursor:move}
+#cv .ed{cursor:pointer}
+#cv .qa{cursor:crosshair}
+#cv .eh{cursor:move}
+#cv .hd-nw,#cv .hd-se{cursor:nwse-resize}#cv .hd-ne,#cv .hd-sw{cursor:nesw-resize}#cv .hd-n,#cv .hd-s{cursor:ns-resize}#cv .hd-e,#cv .hd-w{cursor:ew-resize}
+#stage.space #cv,#stage.space #cv *{cursor:grab!important}#stage.panning #cv,#stage.panning #cv *{cursor:grabbing!important}
+#stage.drop::after{content:"Dosyayı bırakın";position:absolute;inset:12px;border:2px dashed #101418;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#101418;background:rgba(255,216,74,.18);pointer-events:none}
+#editor{position:absolute;z-index:4;resize:none;overflow:hidden;border:0;outline:1.5px solid var(--acc2);outline-offset:2px;border-radius:3px;background:rgba(255,255,255,.94);padding:0 4px;margin:0;white-space:pre-wrap;color:#101418;caret-color:#101418}
+.hint{position:absolute;inset:0;display:none;place-items:center;pointer-events:none}
+#stage.empty .hint{display:grid}
+.hint .card{pointer-events:auto;max-width:360px;text-align:center;padding:26px 28px;border:1px dashed #c9cfd6;border-radius:14px;background:rgba(255,255,255,.92);color:#101418}
+.hint h2{margin:0 0 6px;font-size:20px;line-height:1.15}
+.hint p{margin:0 0 16px;color:#5b6573}
+.hint .btn.ghost{background:#fff;border-color:#d3d8de;color:#101418}
+.hb{display:flex;gap:8px;justify-content:center}
+.libbtn{position:absolute;left:12px;bottom:12px;z-index:3;box-shadow:var(--shadow)}
+
+/* panel */
+#panel{grid-area:panel;background:var(--side);border-left:1px solid var(--line);overflow:auto;padding-bottom:20px}
+.ph{padding:14px 16px 6px}
+.ph h2{margin:0;font-size:16px;line-height:1.2}
+#panel section{padding:10px 16px 12px;border-bottom:1px solid var(--line)}
+#panel h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:700}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.row>label{color:var(--mute);font-size:13px;flex:none}
+.ctl{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.row2{display:flex;gap:6px;align-items:center;margin:4px 0 6px}
+.row2>select{flex:1}
+.cc{display:flex;align-items:center;gap:6px}
+input[type=color]{width:34px;height:30px;padding:2px;border:1px solid var(--line2);border-radius:7px;background:var(--bg);cursor:pointer;flex:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
+.num,.txt,select{height:32px;border:1px solid var(--line2);border-radius:7px;background:var(--bg);padding:0 8px;font-size:14px}
+.num{width:62px;text-align:right;font-variant-numeric:tabular-nums}.num.wide{width:76px}
+.txt{width:100%}
+textarea.txt{height:auto;padding:9px 10px;resize:vertical;line-height:1.45}
+.num:focus,.txt:focus,select:focus{outline:none;border-color:var(--ink)}
+input[type=range]{width:130px;accent-color:var(--ink)}
+.tg{appearance:none;-webkit-appearance:none;width:34px;height:20px;border-radius:20px;background:var(--line2);position:relative;cursor:pointer;flex:none;margin:0;transition:background .15s}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.tg:checked{background:var(--ink)}.tg:checked::after{left:17px;background:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--bg);flex:none}
+.sb{height:30px;min-width:32px;padding:0 9px;display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--mute)}
+.sb+.sb{border-left:1px solid var(--line2)}
+.sb:hover:not(:disabled){background:var(--hov);color:var(--ink)}
+.sb.on{background:var(--acc);color:var(--accink)}
+.sb svg{width:16px;height:16px}
+.seg.tgl .sb{min-width:32px;font-size:15px}
+.seg.big{display:flex}.seg.big .sb{flex:1;height:36px;font-size:14px}
+.presets{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin-bottom:8px}
+.pre{aspect-ratio:1;border-radius:7px;border:1.5px solid;position:relative;outline:1px solid var(--line);outline-offset:1px}
+.pre i{position:absolute;left:4px;right:4px;bottom:4px;height:3px;border-radius:2px}
+.pre:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.geo{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.geo label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
+.geo .num{width:100%;flex:1}
+.aligns{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.aligns .ib{width:100%;height:32px}.aligns .ib svg{width:18px;height:18px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts .btn{height:32px;font-size:13px;padding:0 8px}
+.tips{margin:0 0 10px;padding:0 0 0 18px;color:var(--mute);font-size:13px}
+.tips li{margin-bottom:6px}.tips b{color:var(--ink)}
+
+/* bottom */
+#bottom{grid-area:bottom;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--bar);border-top:1px solid var(--line)}
+#pages{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#pages::-webkit-scrollbar{display:none}
+.pg{height:28px;padding:0 12px;border-radius:6px;font-weight:600;font-size:13px;color:var(--mute);white-space:nowrap;flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.pg:hover{background:var(--hov);color:var(--ink)}
+.pg.on{background:var(--ink);color:var(--bar)}
+.pgedit{height:28px;width:140px;border:1px solid var(--ink);border-radius:6px;padding:0 8px;font-size:13px;font-weight:600;background:var(--bg)}
+.grow{flex:1}
+#selinfo{font-size:13px;color:var(--mute);white-space:nowrap;margin-right:6px;font-variant-numeric:tabular-nums}
+.kbtn{font-size:13px;font-weight:600;color:var(--mute);padding:4px 8px;border-radius:6px}.kbtn:hover{background:var(--hov);color:var(--ink)}
+
+/* menu */
+.menu{position:fixed;z-index:40;min-width:236px;background:var(--bar);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.mi{display:flex;align-items:center;width:100%;height:32px;padding:0 10px 0 4px;border-radius:6px;gap:4px;text-align:left}
+.mi:hover:not(:disabled){background:var(--hov)}
+.mi .ck{width:22px;display:grid;place-items:center;color:var(--ink)}
+.mi .lb{flex:1;white-space:nowrap}
+.mi kbd{background:none;border:0;padding:0;font-weight:600}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(16,20,24,.42);display:grid;place-items:center;padding:16px}
+.dlg{width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--bar);border-radius:14px;box-shadow:var(--shadow);padding:22px 22px 18px}
+.dlg.sm{width:min(400px,100%)}.dlg.md{width:min(540px,100%)}
+.dlg h2{margin:0 0 6px;font-size:20px;line-height:1.15}
+.dlg h3{margin:14px 0 6px;font-size:13px;color:var(--mute)}
+.dlg .sub{margin:0 0 14px;color:var(--mute)}
+.dlg .sub.warn{color:var(--danger)}
+.dlg .fld{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+.dlg .fld>span{font-size:13px;font-weight:700;color:var(--mute)}
+.dlg .inl{display:flex;gap:6px;align-items:center;margin-bottom:12px}.dlg .fld .inl{margin:0}
+.dlg .inl .txt{flex:1}
+.dlg .chk{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:600}
+.dlg .act{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.dlg textarea.code{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line2);border-radius:8px;padding:8px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+.chip{height:30px;padding:0 12px;border-radius:30px;border:1px solid var(--line2);font-size:13px;font-weight:600;color:var(--mute)}
+.chip:hover{color:var(--ink);background:var(--hov)}
+.flist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px;margin-bottom:10px}
+.flist .sub{padding:12px;margin:0}
+.flist h3{padding:0 8px}
+.fi{display:flex;width:100%;align-items:center;gap:10px;padding:9px 10px;border-radius:7px;text-align:left}
+.fi:hover{background:var(--hov)}
+.fn{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd{font-size:13px;color:var(--mute);white-space:nowrap}
+table.keys{width:100%;border-collapse:collapse;margin:6px 0 10px}
+table.keys td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.keys td:last-child{text-align:right;padding-left:12px}
+#toasts{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+.toast{background:#101418;color:#fff;padding:9px 14px;border-radius:9px;font-weight:600;box-shadow:var(--shadow);max-width:min(520px,90vw);transition:opacity .3s,transform .3s}
+.toast.out{opacity:0;transform:translateY(6px)}
+
+@media (pointer:coarse){.ib{width:42px;height:42px}.li{min-height:52px}.sb{height:38px}}
+@media (max-width:1100px){
+  #app{grid-template-columns:220px minmax(0,1fr) 0}
+  #panel{position:fixed;right:0;top:52px;bottom:0;width:min(300px,92vw);z-index:20;box-shadow:var(--shadow);transform:translateX(105%);transition:transform .2s}
+  body.show-panel #panel{transform:none}
+  .only-narrow{display:inline-flex}
+  .libbtn{display:none}
+  .savest{display:none}
+}
+@media (max-width:760px){
+  #app{grid-template-columns:0 minmax(0,1fr) 0}
+  #lib{position:fixed;left:0;top:52px;bottom:0;width:min(280px,88vw);z-index:20;box-shadow:var(--shadow);transform:translateX(-105%);transition:transform .2s}
+  body.show-lib #lib{transform:none}
+  .libbtn{display:inline-flex}
+  .tools .sep,.tools [data-cmd=front],.tools [data-cmd=back],.tools [data-cmd=zout],.tools [data-cmd=zin],.menus [data-menu=view]{display:none}
+  .right .btn span{display:none}.right .btn{padding:0 9px}
+  .brand{flex:0 1 150px}
+}
+@media (max-width:480px){.menus [data-menu=edit],.tools [data-cmd=fit],#zoomv{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect x="1" y="1" width="30" height="30" rx="8" fill="#ffd84a"/><rect x="6" y="7.5" width="10.5" height="7.5" rx="2" fill="none" stroke="#101418" stroke-width="1.9"/><rect x="15.5" y="17.5" width="10.5" height="7.5" rx="2" fill="#101418"/><path d="M16.5 11.2h4.6v4.2M19.3 13.9l1.8 2 1.8-2" fill="none" stroke="#101418" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <input id="docname" aria-label="Diyagram adı" value="Adsız diyagram" spellcheck="false" autocomplete="off">
+    </div>
+    <nav class="menus" aria-label="Menüler">
+      <button class="mbtn" data-menu="file">Dosya</button>
+      <button class="mbtn" data-menu="edit">Düzen</button>
+      <button class="mbtn" data-menu="view">Görünüm</button>
+    </nav>
+    <div class="tools" role="toolbar" aria-label="Araçlar">
+      <button class="ib" data-cmd="undo" title="Geri al (Ctrl+Z)" aria-label="Geri al"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="ib" data-cmd="redo" title="Yinele (Ctrl+Y)" aria-label="Yinele"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <span class="sep"></span>
+      <button class="ib" data-cmd="del" title="Sil (Delete)" aria-label="Sil"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <button class="ib" data-cmd="front" title="Öne getir (Ctrl+Shift+F)" aria-label="Öne getir"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="2"/><rect x="10" y="10" width="11" height="11" rx="2" fill="currentColor"/></svg></button>
+      <button class="ib" data-cmd="back" title="Arkaya gönder (Ctrl+Shift+B)" aria-label="Arkaya gönder"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="2" fill="currentColor"/><rect x="10" y="10" width="11" height="11" rx="2" class="bgf"/></svg></button>
+      <span class="sep"></span>
+      <button class="ib" data-cmd="zout" title="Uzaklaştır (Ctrl+-)" aria-label="Uzaklaştır"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg></button>
+      <button id="zoomv" class="zv" data-cmd="z100" title="Gerçek boyut (Ctrl+0)">100%</button>
+      <button class="ib" data-cmd="zin" title="Yakınlaştır (Ctrl+=)" aria-label="Yakınlaştır"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg></button>
+      <button class="ib" data-cmd="fit" title="Sayfaya sığdır (Ctrl+Shift+H)" aria-label="Sayfaya sığdır"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+    </div>
+    <div class="right">
+      <span id="savest" class="savest" aria-live="polite"></span>
+      <button id="installBtn" class="btn ghost" data-cmd="install" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Masaüstüne kur</span></button>
+      <button class="btn ghost" data-cmd="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg><span>Dışa aktar</span></button>
+      <button id="aiBtn" class="btn acc" data-cmd="ai" hidden><svg viewBox="0 0 24 24"><path d="M11 3.5 12.8 8l4.7 1.8-4.7 1.8L11 16l-1.8-4.4L4.5 9.8 9.2 8z"/><path d="m18.5 14 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span>AI ile çiz</span></button>
+      <button class="ib only-narrow" data-cmd="paneltoggle" title="Biçim paneli" aria-label="Biçim paneli"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
+    </div>
+  </header>
+  <aside id="lib" aria-label="Şekil kütüphanesi">
+    <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="libq" type="search" placeholder="Şekil ara: kafka, db, karar…" aria-label="Şekil ara" autocomplete="off"></div>
+    <div id="libList"></div>
+    <p class="libnote">Sürükleyip bırakın ya da tıklayıp ortaya ekleyin.</p>
+  </aside>
+  <main id="stage">
+    <svg id="cv" xmlns="http://www.w3.org/2000/svg" aria-label="Diyagram tuvali"><defs><pattern id="kgrid" patternUnits="userSpaceOnUse" width="50" height="50"></pattern></defs><g id="world"><rect id="gridr" fill="url(#kgrid)" pointer-events="none"/><g id="layer"></g><g id="ovl"></g></g></svg>
+    <textarea id="editor" hidden spellcheck="false" aria-label="Metin"></textarea>
+    <div id="hint" class="hint">
+      <div class="card">
+        <h2>Boş sayfa</h2>
+        <p>Soldan bir şekli sürükleyin, boş alana çift tıklayıp yazın ya da bir draw.io diyagramını buraya bırakın.</p>
+        <div class="hb"><button class="btn acc" id="hintAi" data-cmd="ai" hidden>AI ile çiz</button><button class="btn ghost" data-cmd="open">Dosya aç</button></div>
+      </div>
+    </div>
+    <button class="btn ghost libbtn only-narrow" data-cmd="libtoggle"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><circle cx="17" cy="17" r="4"/><path d="m17 3 4 7h-8z"/></svg><span>Şekiller</span></button>
+  </main>
+  <aside id="panel" aria-label="Biçim"></aside>
+  <footer id="bottom">
+    <div id="pages" role="tablist" aria-label="Sayfalar"></div>
+    <button class="ib sm" data-cmd="addpage" title="Sayfa ekle" aria-label="Sayfa ekle"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <span class="grow"></span>
+    <span id="selinfo"></span>
+    <button class="kbtn" data-cmd="help" title="Klavye kısayolları (?)">Kısayollar</button>
+  </footer>
+</div>
+<div id="menu" class="menu" hidden role="menu"></div>
+<div id="modal" class="modal" hidden><div class="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="fileIn" accept=".drawio,.xml,.svg,.png,.json" hidden>
+<script>
+(() => {
+// ===================== core: utils, styles, shapes =====================
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const xa = s => esc(s).replace(/\n/g, '&#10;');
+const r2 = v => Math.round(v * 100) / 100;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+let _uid = 0;
+const nid = p => p + Date.now().toString(36).slice(-4) + (++_uid).toString(36) + Math.random().toString(36).slice(2, 5);
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+const trLower = s => String(s).toLocaleLowerCase('tr');
+
+// draw.io's familiar fill/stroke pairs (+ font colour)
+const PRESETS = [
+  ['#ffffff', '#101418', '#101418', 'Beyaz'], ['#dae8fc', '#6c8ebf', '#101418', 'Mavi'], ['#d5e8d4', '#82b366', '#101418', 'Yeşil'],
+  ['#ffe6cc', '#d79b00', '#101418', 'Turuncu'], ['#fff2cc', '#d6b656', '#101418', 'Sarı'], ['#f8cecc', '#b85450', '#101418', 'Kırmızı'],
+  ['#e1d5e7', '#9673a6', '#101418', 'Mor'], ['#f5f5f5', '#666666', '#333333', 'Gri'], ['#1f2933', '#1f2933', '#ffffff', 'Koyu']];
+const COLORNAME = { white: 0, blue: 1, green: 2, orange: 3, yellow: 4, red: 5, purple: 6, gray: 7, grey: 7, dark: 8 };
+const SWATCH = ['#101418', '#5b6573', '#9aa4b1', '#ffffff', '#6c8ebf', '#82b366', '#d79b00', '#d6b656', '#b85450', '#9673a6',
+  '#dae8fc', '#d5e8d4', '#ffe6cc', '#fff2cc', '#f8cecc', '#e1d5e7', '#2563eb', '#16a34a', '#ea580c', '#dc2626'];
+
+const FAM = {
+  Helvetica: 'Helvetica, Arial, sans-serif', Arial: 'Arial, Helvetica, sans-serif', Verdana: 'Verdana, Geneva, sans-serif',
+  Georgia: 'Georgia, serif', 'Times New Roman': '"Times New Roman", Times, serif', 'Courier New': '"Courier New", Courier, monospace'
+};
+const BASE = {
+  fill: '#ffffff', stroke: '#101418', sw: 1.5, dash: 'solid', radius: 0, opacity: 100, shadow: false,
+  fontSize: 13, fontColor: '#101418', fontFamily: 'Helvetica', bold: false, italic: false, underline: false,
+  align: 'center', valign: 'middle', lb: false
+};
+const EBASE = {
+  stroke: '#101418', sw: 1.5, dash: 'solid', route: 'orthogonal', start: 'none', end: 'arrow', rounded: true,
+  fontSize: 12, fontColor: '#101418', opacity: 100
+};
+
+const dashArr = (d, sw) => d === 'dashed' ? `${r2(sw * 4)} ${r2(sw * 3)}` : d === 'dotted' ? `${r2(sw * .6)} ${r2(sw * 2.4)}` : '';
+function fa(st, over) {
+  const s = Object.assign({}, st, over);
+  const da = dashArr(s.dash, s.sw);
+  return `fill="${esc(s.fill)}" stroke="${esc(s.stroke)}" stroke-width="${s.sw}"${da ? ` stroke-dasharray="${da}"` : ''}${s.dash === 'dotted' ? ' stroke-linecap="round"' : ''} stroke-linejoin="round"`;
+}
+// scale an absolute-command path written in a 100x100 box
+function sp(d, w, h) { let i = 0; return d.replace(/-?\d*\.?\d+/g, m => r2(parseFloat(m) * ((i++ % 2) ? h / 100 : w / 100))); }
+
+// ---------- shape registry ----------
+const SH = {}, CATS = [];
+function S(type, name, w, h, draw, o = {}) {
+  SH[type] = Object.assign({ type, name, w, h, draw, perim: 'rect', label: 'in', tb: null, style: {}, k: '' }, o);
+  return type;
+}
+const rectD = (w, h, st) => `<rect width="${w}" height="${h}" rx="${r2(Math.min(st.radius || 0, w / 2, h / 2))}" ${fa(st)}/>`;
+const pathD = fn => (w, h, st) => `<path d="${fn(w, h)}" ${fa(st)}/>`;
+const ellD = (w, h, st) => `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}" ${fa(st)}/>`;
+const diaD = pathD((w, h) => `M${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}L0 ${h / 2}Z`);
+const paraD = pathD((w, h) => { const s = Math.min(20, w / 4); return `M${s} 0H${w}L${w - s} ${h}H0Z`; });
+const pad = (x, y, w, h) => ({ x, y, w, h });
+
+function icon(src) {
+  return (w, h, st) => {
+    const f = st.fill, s = st.stroke === 'none' ? '#101418' : st.stroke, sw = st.sw;
+    const common = `stroke="${esc(s)}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"`;
+    return `<g transform="scale(${r2(w / 48)} ${r2(h / 48)})">${src
+      .replace(/\{F\}/g, `fill="${esc(f)}" ${common}`)
+      .replace(/\{S\}/g, `fill="none" ${common}`)
+      .replace(/\{K\}/g, `fill="${esc(s)}" stroke="none"`)}</g>`;
+  };
+}
+const ICON = (type, name, src, k, w = 56, h = 56) => S(type, name, w, h, icon(src), { label: 'below', k, icon: true });
+
+// General
+const G = [
+  S('rect', 'Dikdörtgen', 120, 60, rectD, { rad: true, k: 'rectangle kutu box' }),
+  S('rounded', 'Yuvarlatılmış', 120, 60, rectD, { rad: true, style: { radius: 10 }, k: 'rounded kutu' }),
+  S('ellipse', 'Elips', 120, 80, ellD, { perim: 'ellipse', tb: (w, h) => pad(w * .15, h * .15, w * .7, h * .7), k: 'oval' }),
+  S('circle', 'Daire', 80, 80, ellD, { perim: 'ellipse', tb: (w, h) => pad(w * .15, h * .15, w * .7, h * .7), k: 'çember circle' }),
+  S('diamond', 'Eşkenar dörtgen', 120, 80, diaD, { perim: 'rhombus', tb: (w, h) => pad(w * .2, h * .2, w * .6, h * .6), k: 'rhombus' }),
+  S('triangle', 'Üçgen', 100, 80, pathD((w, h) => `M${w / 2} 0L${w} ${h}H0Z`), { tb: (w, h) => pad(w * .22, h * .42, w * .56, h * .54), k: 'triangle' }),
+  S('hexagon', 'Altıgen', 120, 70, pathD((w, h) => { const s = Math.min(w * .25, 24); return `M${s} 0H${w - s}L${w} ${h / 2}L${w - s} ${h}H${s}L0 ${h / 2}Z`; }), { tb: (w, h) => pad(Math.min(w * .25, 24), 4, w - 2 * Math.min(w * .25, 24), h - 8), k: 'hexagon' }),
+  S('parallelogram', 'Paralelkenar', 120, 60, paraD, { tb: (w, h) => pad(20, 4, w - 40, h - 8), k: 'parallelogram' }),
+  S('trapezoid', 'Yamuk', 120, 60, pathD((w, h) => { const s = Math.min(20, w / 4); return `M${s} 0H${w - s}L${w} ${h}H0Z`; }), { tb: (w, h) => pad(20, 4, w - 40, h - 8), k: 'trapezoid' }),
+  S('step', 'Adım', 120, 50, pathD((w, h) => { const s = Math.min(18, w / 4); return `M0 0H${w - s}L${w} ${h / 2}L${w - s} ${h}H0L${s} ${h / 2}Z`; }), { tb: (w, h) => pad(20, 4, w - 40, h - 8), k: 'chevron step süreç' }),
+  S('blockArrow', 'Blok ok', 120, 60, pathD((w, h) => { const a = Math.min(h * .5, w * .4); return `M0 ${h * .28}H${w - a}V0L${w} ${h / 2}L${w - a} ${h}V${h * .72}H0Z`; }), { tb: (w, h) => pad(4, h * .28, w - Math.min(h * .5, w * .4), h * .44), k: 'arrow ok' }),
+  S('cylinder', 'Silindir', 70, 90, (w, h, st) => { const ry = Math.min(12, h * .15); return `<path d="M0 ${ry}V${h - ry}A${w / 2} ${ry} 0 0 0 ${w} ${h - ry}V${ry}A${w / 2} ${ry} 0 0 0 0 ${ry}Z" ${fa(st)}/><ellipse cx="${w / 2}" cy="${ry}" rx="${w / 2}" ry="${ry}" ${fa(st)}/>`; }, { tb: (w, h) => { const ry = Math.min(12, h * .15); return pad(4, ry * 2 + 2, w - 8, h - ry * 3 - 4); }, k: 'cylinder veri deposu database' }),
+  S('document', 'Belge', 120, 80, pathD((w, h) => { const d = h * .1; return `M0 0H${w}V${h - d}Q${w * .75} ${h - 3 * d} ${w / 2} ${h - d}T0 ${h - d}Z`; }), { tb: (w, h) => pad(4, 4, w - 8, h * .82), k: 'document doküman' }),
+  S('cloud', 'Bulut', 140, 90, pathD((w, h) => sp('M25 95C8 95 0 80 4 66C7 54 17 48 26 50C27 27 44 12 62 18C72 6 92 12 94 32C100 38 100 52 96 60C100 76 92 95 75 95Z', w, h)), { tb: (w, h) => pad(w * .15, h * .3, w * .7, h * .6), k: 'cloud' }),
+  S('note', 'Not', 100, 80, (w, h, st) => { const f = Math.min(16, w / 4, h / 4); return `<path d="M0 0H${w - f}L${w} ${f}V${h}H0Z" ${fa(st)}/><path d="M${w - f} 0V${f}H${w}" ${fa(st, { fill: 'none' })}/>`; }, { k: 'note' }),
+  S('sticky', 'Yapışkan not', 140, 110, (w, h, st) => { const f = Math.min(18, w / 5, h / 5); return `<path d="M0 0H${w}V${h - f}L${w - f} ${h}H0Z" ${fa(st)}/><path d="M${w} ${h - f}H${w - f}V${h}" ${fa(st, { fill: 'none' })}/>`; }, { style: { fill: '#fff2cc', stroke: '#d6b656', shadow: true, align: 'left', valign: 'top' }, tb: (w, h) => pad(10, 10, w - 20, h - 20), k: 'sticky post-it' }),
+  S('text', 'Metin', 100, 30, () => '', { style: { fill: 'none', stroke: 'none' }, textOnly: true, text: 'Metin', tb: (w, h) => pad(2, 2, w - 4, h - 4), k: 'text yazı' }),
+  S('heading', 'Başlık', 220, 40, () => '', { style: { fill: 'none', stroke: 'none', fontSize: 22, bold: true }, textOnly: true, text: 'Başlık', tb: (w, h) => pad(2, 2, w - 4, h - 4), k: 'heading title' }),
+  S('actor', 'Aktör', 30, 60, (w, h, st) => { const r = Math.min(w * .3, h * .12); return `<circle cx="${w / 2}" cy="${r + 1}" r="${r}" ${fa(st)}/><path d="M${w / 2} ${2 * r + 1}V${h * .64}M0 ${h * .38}H${w}M${w / 2} ${h * .64}L0 ${h}M${w / 2} ${h * .64}L${w} ${h}" ${fa(st, { fill: 'none' })}/>`; }, { label: 'below', k: 'actor uml kişi person' }),
+  S('container', 'Kapsayıcı', 320, 220, (w, h, st) => { const hd = Math.min(30, h); return `<rect width="${w}" height="${h}" ${fa(st, { fill: 'none' })}/><rect width="${w}" height="${hd}" ${fa(st)}/>`; }, { container: true, style: { fill: '#eef1f4', bold: true, valign: 'middle' }, tb: (w, h) => pad(8, 0, w - 16, Math.min(30, h)), text: 'Kapsayıcı', k: 'swimlane container grup havuz' }),
+  S('boundary', 'Sınır / bölge', 320, 220, (w, h, st) => `<rect width="${w}" height="${h}" rx="${r2(Math.min(st.radius || 0, w / 2, h / 2))}" ${fa(st)}/>`, { container: true, rad: true, style: { fill: 'none', stroke: '#5b6573', dash: 'dashed', radius: 12, align: 'left', valign: 'top', bold: true, fontColor: '#5b6573' }, tb: (w, h) => pad(12, 8, w - 24, 24), text: 'Bölge', k: 'boundary group cluster vpc ağ network katman layer' })
+];
+// Flowchart
+const F = [
+  S('terminator', 'Başla / bitir', 120, 50, (w, h, st) => `<rect width="${w}" height="${h}" rx="${h / 2}" ${fa(st)}/>`, { text: 'Başla', k: 'terminator start end' }),
+  S('process', 'İşlem', 120, 60, rectD, { rad: true, k: 'process' }),
+  S('decision', 'Karar', 120, 80, diaD, { perim: 'rhombus', tb: (w, h) => pad(w * .2, h * .2, w * .6, h * .6), text: 'Koşul?', k: 'decision if' }),
+  S('data', 'Veri (G/Ç)', 120, 60, paraD, { tb: (w, h) => pad(20, 4, w - 40, h - 8), k: 'data input output' }),
+  S('predefined', 'Alt süreç', 120, 60, (w, h, st) => { const s = Math.min(12, w / 8); return `<rect width="${w}" height="${h}" ${fa(st)}/><path d="M${s} 0V${h}M${w - s} 0V${h}" ${fa(st, { fill: 'none' })}/>`; }, { tb: (w, h) => pad(16, 4, w - 32, h - 8), k: 'subprocess predefined' }),
+  S('manualInput', 'Manuel giriş', 120, 60, pathD((w, h) => `M0 ${h * .28}L${w} 0V${h}H0Z`), { tb: (w, h) => pad(4, h * .28, w - 8, h * .7), k: 'manual input' }),
+  S('delay', 'Gecikme', 120, 60, pathD((w, h) => { const r = Math.min(h / 2, w / 2); return `M0 0H${w - r}A${r} ${h / 2} 0 0 1 ${w - r} ${h}H0Z`; }), { k: 'delay bekleme' }),
+  S('offpage', 'Sayfa dışı', 50, 50, pathD((w, h) => `M0 0H${w}V${h * .62}L${w / 2} ${h}L0 ${h * .62}Z`), { tb: (w, h) => pad(2, 2, w - 4, h * .6), k: 'off page reference' }),
+  S('connector', 'Bağlayıcı', 34, 34, ellD, { perim: 'ellipse', k: 'connector daire' })
+];
+// Software architecture (line icons, label below)
+const A = [
+  ICON('user', 'Kullanıcı', '<circle cx="24" cy="15" r="8.5" {F}/><path d="M7 43c0-9.5 7.6-16 17-16s17 6.5 17 16z" {F}/>', 'user kişi person client'),
+  ICON('users', 'Kullanıcılar', '<circle cx="32" cy="14" r="6.5" {F}/><path d="M21 37c0-7.5 4.9-12.5 11-12.5S43 29.5 43 37z" {F}/><circle cx="18" cy="17" r="7.5" {F}/><path d="M4 43c0-8.5 6.2-14.5 14-14.5S32 34.5 32 43z" {F}/>', 'users team ekip grup'),
+  ICON('browser', 'Web istemci', '<rect x="3" y="7" width="42" height="34" rx="3" {F}/><path d="M3 15h42" {S}/><circle cx="8" cy="11" r="1.4" {K}/><circle cx="12.5" cy="11" r="1.4" {K}/><circle cx="17" cy="11" r="1.4" {K}/><path d="M10 24h18M10 30h28M10 35.5h20" {S}/>', 'browser web frontend spa tarayıcı'),
+  ICON('mobile', 'Mobil', '<rect x="13" y="3" width="22" height="42" rx="4" {F}/><path d="M20.5 8h7" {S}/><circle cx="24" cy="39" r="1.8" {K}/>', 'mobile phone ios android telefon'),
+  ICON('desktopc', 'Masaüstü istemci', '<rect x="3" y="6" width="42" height="28" rx="2" {F}/><path d="M17 42h14M24 34v8" {S}/>', 'desktop pc monitor bilgisayar'),
+  ICON('gateway', 'API Gateway', '<rect x="4" y="4" width="40" height="40" rx="7" {F}/><path d="M24 9v30" {S}/><path d="M10 17h25m-5-5 5 5-5 5" {S}/><path d="M38 31H13m5-5-5 5 5 5" {S}/>', 'api gateway proxy ingress nginx'),
+  ICON('lb', 'Yük dengeleyici', '<circle cx="24" cy="24" r="20" {F}/><path d="M10 24h9M19 24c4 0 5-9 9-9h7M19 24h16M19 24c4 0 5 9 9 9h7" {S}/><path d="M32 12l3 3-3 3M32 21l3 3-3 3M32 30l3 3-3 3" {S}/>', 'load balancer lb haproxy yük'),
+  ICON('service', 'Mikroservis', '<path d="M24 3l18.2 10.5v21L24 45 5.8 34.5v-21z" {F}/><path d="M24 15.5l7.4 4.25v8.5L24 32.5l-7.4-4.25v-8.5z" {S}/>', 'microservice service servis spring api'),
+  ICON('server', 'Sunucu', '<rect x="6" y="4" width="36" height="12" rx="2" {F}/><rect x="6" y="18" width="36" height="12" rx="2" {F}/><rect x="6" y="32" width="36" height="12" rx="2" {F}/><circle cx="12" cy="10" r="1.6" {K}/><circle cx="12" cy="24" r="1.6" {K}/><circle cx="12" cy="38" r="1.6" {K}/><path d="M20 10h16M20 24h16M20 38h16" {S}/>', 'server sunucu vm host'),
+  ICON('pod', 'Konteyner / pod', '<path d="M24 4l18 10v20L24 44 6 34V14z" {F}/><path d="M6 14l18 10 18-10M24 24v20" {S}/>', 'container docker pod konteyner'),
+  ICON('cluster', 'Küme', '<circle cx="24" cy="10" r="6" {F}/><circle cx="10" cy="36" r="6" {F}/><circle cx="38" cy="36" r="6" {F}/><path d="M21 15.5l-8 15M27 15.5l8 15M16 36h16" {S}/>', 'cluster kubernetes k8s küme node'),
+  ICON('database', 'Veritabanı', '<path d="M8 10v28c0 3.3 7.2 6 16 6s16-2.7 16-6V10" {F}/><ellipse cx="24" cy="10" rx="16" ry="6" {F}/><path d="M8 19.5c0 3.3 7.2 6 16 6s16-2.7 16-6M8 29c0 3.3 7.2 6 16 6s16-2.7 16-6" {S}/>', 'database db veritabanı postgres postgresql oracle sql mongo', 48, 56),
+  ICON('cache', 'Önbellek', '<rect x="5" y="5" width="38" height="38" rx="8" {F}/><path d="M27 9 15 27h9l-3 12 12-18h-9z" {K}/>', 'cache redis memcached önbellek'),
+  ICON('queue', 'Kuyruk / akış', '<rect x="3" y="14" width="42" height="20" rx="3" {F}/><path d="M11 14v20M19 14v20M27 14v20" {S}/><path d="M32 24h9m-3.5-3.5L41 24l-3.5 3.5" {S}/>', 'queue kafka rabbitmq mq topic kuyruk stream event'),
+  ICON('storage', 'Depolama', '<path d="M7 12l4 30h26l4-30" {F}/><ellipse cx="24" cy="12" rx="17" ry="5" {F}/>', 'storage bucket s3 minio dosya file'),
+  ICON('func', 'Fonksiyon', '<rect x="4" y="4" width="40" height="40" rx="7" {F}/><path d="M15 12h5l10 24h4M24.5 22.5 16 36" {S}/>', 'function lambda serverless fonksiyon'),
+  ICON('lock', 'Kimlik / güvenlik', '<rect x="9" y="21" width="30" height="22" rx="3" {F}/><path d="M15 21v-6a9 9 0 0 1 18 0v6" {S}/><circle cx="24" cy="30.5" r="2.5" {K}/><path d="M24 32v4.5" {S}/>', 'auth iam keycloak oauth güvenlik security kimlik lock'),
+  ICON('firewall', 'Güvenlik duvarı', '<rect x="4" y="8" width="40" height="32" rx="2" {F}/><path d="M4 18.7h40M4 29.3h40M16 8v10.7M32 8v10.7M10 18.7v10.6M24 18.7v10.6M38 18.7v10.6M16 29.3V40M32 29.3V40" {S}/>', 'firewall waf güvenlik'),
+  ICON('monitor', 'İzleme', '<rect x="4" y="6" width="40" height="36" rx="3" {F}/><path d="M10 32l8-9 6 5 8-11 6 6" {S}/>', 'monitoring grafana prometheus izleme metrik log'),
+  ICON('pipeline', 'CI/CD', '<circle cx="24" cy="24" r="20" {F}/><path d="M36 19a13 13 0 0 0-23-3.5M12 29a13 13 0 0 0 23 3.5" {S}/><path d="M12.5 9.5v6.5H19M35.5 38.5V32H29" {S}/>', 'ci cd pipeline jenkins gitlab argocd devops build deploy'),
+  ICON('mail', 'Bildirim / e-posta', '<rect x="4" y="10" width="40" height="28" rx="3" {F}/><path d="M5.5 12.5 24 26l18.5-13.5" {S}/>', 'mail email notification bildirim sms'),
+  ICON('clock', 'Zamanlayıcı', '<circle cx="24" cy="24" r="20" {F}/><path d="M24 12v12l8 5" {S}/>', 'cron scheduler zamanlayıcı batch job'),
+  ICON('external', 'Dış sistem', '<rect x="4" y="12" width="32" height="32" rx="3" {F}/><path d="M26 4h18v18M44 4 22 26" {S}/>', 'external 3rd party dış sistem entegrasyon')
+];
+CATS.push({ name: 'Genel', list: G }, { name: 'Akış şeması', list: F }, { name: 'Yazılım mimarisi', list: A });
+const sdef = t => SH[t] || SH.rect;
+
+function mkNode(type, x, y, o = {}) {
+  const d = sdef(type);
+  return { id: nid('n'), type: d.type, x, y, w: o.w ?? d.w, h: o.h ?? d.h, text: o.text ?? (d.text ?? ''), style: Object.assign({}, BASE, d.style, o.style || {}) };
+}
+function mkEdge(s, t, o = {}) {
+  return { id: nid('e'), s, t, text: o.text || '', style: Object.assign({}, EBASE, o.style || {}) };
+}
+function mkPage(name) { return { id: nid('p'), name: name || 'Sayfa 1', nodes: [], edges: [], bg: '#ffffff', grid: true }; }
+
+// ---------- text ----------
+const mc = document.createElement('canvas').getContext('2d');
+const famOf = st => FAM[st.fontFamily] || FAM.Helvetica;
+const fontOf = st => `${st.italic ? 'italic ' : ''}${st.bold ? 'bold ' : ''}${st.fontSize}px ${famOf(st)}`;
+const wcache = new Map();
+function wrap(text, maxW, font) {
+  const key = font + '|' + Math.round(maxW) + '|' + text;
+  if (wcache.has(key)) return wcache.get(key);
+  mc.font = font;
+  const W = s => mc.measureText(s).width, out = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (let t of para.split(' ')) {
+      const cand = line ? line + ' ' + t : t;
+      if (W(cand) <= maxW) { line = cand; continue; }
+      if (line) { out.push(line); line = ''; }
+      while (t.length > 1 && W(t) > maxW) {
+        let i = t.length - 1;
+        while (i > 1 && W(t.slice(0, i)) > maxW) i--;
+        out.push(t.slice(0, i)); t = t.slice(i);
+      }
+      line = t;
+    }
+    out.push(line);
+  }
+  if (wcache.size > 4000) wcache.clear();
+  wcache.set(key, out);
+  return out;
+}
+const textW = (s, font) => { mc.font = font; return mc.measureText(s).width; };
+function textBox(n) {
+  const d = sdef(n.type);
+  if (d.label === 'below' || n.style.lb) { const lw = Math.max(n.w + 70, 130); return pad(n.w / 2 - lw / 2, n.h + 4, lw, 0); }
+  return d.tb ? d.tb(n.w, n.h) : pad(5, 4, n.w - 10, n.h - 8);
+}
+function textSVG(text, st, box, below) {
+  if (!text) return '';
+  const font = fontOf(st), lines = wrap(text, Math.max(box.w, 6), font), lh = st.fontSize * 1.25, th = lines.length * lh;
+  const va = below ? 'top' : st.valign;
+  const y0 = va === 'top' ? box.y : va === 'bottom' ? box.y + box.h - th : box.y + (box.h - th) / 2;
+  const al = below ? 'center' : st.align;
+  const x = al === 'left' ? box.x : al === 'right' ? box.x + box.w : box.x + box.w / 2;
+  const anchor = al === 'left' ? 'start' : al === 'right' ? 'end' : 'middle';
+  const ts = lines.map((l, i) => `<tspan x="${r2(x)}" y="${r2(y0 + lh * i + lh / 2)}">${esc(l) || ' '}</tspan>`).join('');
+  return `<text font-family="${esc(famOf(st))}" font-size="${st.fontSize}"${st.bold ? ' font-weight="bold"' : ''}${st.italic ? ' font-style="italic"' : ''}${st.underline ? ' text-decoration="underline"' : ''} fill="${esc(st.fontColor)}" text-anchor="${anchor}" dominant-baseline="central" pointer-events="none" xml:space="preserve">${ts}</text>`;
+}
+
+// ---------- geometry ----------
+const ctr = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const PORTS = { n: [.5, 0], e: [1, .5], s: [.5, 1], w: [0, .5] };
+const PDIR = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+const OPP = { n: 's', s: 'n', e: 'w', w: 'e' };
+const labelBelow = n => n.style && (sdef(n.type).label === 'below' || n.style.lb) && !!n.text;
+function portPt(n, p) {
+  if (p === 's' && labelBelow(n)) { const b = visBox(n); return { x: n.x + n.w / 2, y: b.y + b.h + 2 }; }
+  return { x: n.x + n.w * PORTS[p][0], y: n.y + n.h * PORTS[p][1] };
+}
+function perimPt(n, to) {
+  const c = ctr(n), dx = to.x - c.x, dy = to.y - c.y;
+  if (!dx && !dy) return c;
+  const a = n.w / 2, b = n.h / 2, pr = sdef(n.type).perim;
+  let t;
+  if (pr === 'ellipse') t = 1 / Math.sqrt(dx * dx / (a * a) + dy * dy / (b * b));
+  else if (pr === 'rhombus') t = 1 / (Math.abs(dx) / a + Math.abs(dy) / b);
+  else t = Math.min(dx ? a / Math.abs(dx) : Infinity, dy ? b / Math.abs(dy) : Infinity);
+  return { x: c.x + dx * t, y: c.y + dy * t };
+}
+function bboxOf(list) {
+  if (!list.length) return null;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const b of list) { x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+// node box incl. label below
+function visBox(n) {
+  if (sdef(n.type).label === 'below' || n.style.lb) {
+    const tb = textBox(n), lines = n.text ? wrap(n.text, tb.w, fontOf(n.style)).length : 0;
+    const lw = n.text ? Math.min(tb.w, Math.max(...wrap(n.text, tb.w, fontOf(n.style)).map(l => textW(l, fontOf(n.style))))) : 0;
+    return bboxOf([n, { x: n.x + n.w / 2 - lw / 2, y: n.y, w: lw, h: n.h + 4 + lines * n.style.fontSize * 1.25 }]);
+  }
+  return n;
+}
+const inside = (a, b) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+const hits = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+// ===================== render: nodes, edges, routing =====================
+S('image', 'Görsel', 80, 80, (w, h, st) => /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(st.image || '')
+  ? `<image href="${esc(st.image)}" width="${w}" height="${h}" preserveAspectRatio="none"/>`
+  : `<rect width="${w}" height="${h}" ${fa(st, { fill: '#f5f5f5', dash: 'dashed' })}/>`, { hidden: true });
+
+const pageIdx = p => { const m = new Map(); for (const n of p.nodes) m.set(n.id, n); return m; };
+function endOf(end, idx) {
+  if (end && end.id) { const n = idx.get(end.id); if (n) return { n, port: end.port || null }; }
+  return { pt: { x: +(end && end.x) || 0, y: +(end && end.y) || 0 } };
+}
+const endBox = E => E.n ? (labelBelow(E.n) ? visBox(E.n) : E.n) : { x: E.pt.x, y: E.pt.y, w: 0, h: 0 };
+function autoPorts(A, B) {
+  const a = endBox(A), b = endBox(B);
+  const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)), gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  const ca = ctr(a), cb = ctr(b);
+  if (gx >= gy) return cb.x >= ca.x ? ['e', 'w'] : ['w', 'e'];
+  return cb.y >= ca.y ? ['s', 'n'] : ['n', 's'];
+}
+function simplify(pts) {
+  const o = [];
+  for (const p of pts) { const q = o[o.length - 1]; if (!q || Math.abs(q.x - p.x) > .01 || Math.abs(q.y - p.y) > .01) o.push({ x: p.x, y: p.y }); }
+  for (let i = o.length - 2; i > 0; i--) {
+    const a = o[i - 1], b = o[i], c = o[i + 1];
+    if ((Math.abs(a.x - b.x) < .01 && Math.abs(b.x - c.x) < .01) || (Math.abs(a.y - b.y) < .01 && Math.abs(b.y - c.y) < .01)) o.splice(i, 1);
+  }
+  return o;
+}
+function ortho(p1, d1, p2, d2) {
+  const G = 22, h1 = d1[0] !== 0, h2 = d2[0] !== 0;
+  const a = { x: p1.x + d1[0] * G, y: p1.y + d1[1] * G }, b = { x: p2.x + d2[0] * G, y: p2.y + d2[1] * G };
+  let mid;
+  if (h1 && h2) {
+    if (d1[0] !== d2[0] && (p2.x - p1.x) * d1[0] > 0) { const mx = (p1.x + p2.x) / 2; mid = [{ x: mx, y: p1.y }, { x: mx, y: p2.y }]; }
+    else if (d1[0] === d2[0]) { const x = d1[0] > 0 ? Math.max(a.x, b.x) : Math.min(a.x, b.x); mid = [{ x, y: p1.y }, { x, y: p2.y }]; }
+    else { const my = (p1.y + p2.y) / 2; mid = [a, { x: a.x, y: my }, { x: b.x, y: my }, b]; }
+  } else if (!h1 && !h2) {
+    if (d1[1] !== d2[1] && (p2.y - p1.y) * d1[1] > 0) { const my = (p1.y + p2.y) / 2; mid = [{ x: p1.x, y: my }, { x: p2.x, y: my }]; }
+    else if (d1[1] === d2[1]) { const y = d1[1] > 0 ? Math.max(a.y, b.y) : Math.min(a.y, b.y); mid = [{ x: p1.x, y }, { x: p2.x, y }]; }
+    else { const mx = (p1.x + p2.x) / 2; mid = [a, { x: mx, y: a.y }, { x: mx, y: b.y }, b]; }
+  } else if (h1) {
+    if ((p2.x - p1.x) * d1[0] > 0 && (p1.y - p2.y) * d2[1] > 0) mid = [{ x: p2.x, y: p1.y }];
+    else mid = [a, { x: a.x, y: b.y }, b];
+  } else {
+    if ((p2.y - p1.y) * d1[1] > 0 && (p1.x - p2.x) * d2[0] > 0) mid = [{ x: p1.x, y: p2.y }];
+    else mid = [a, { x: b.x, y: a.y }, b];
+  }
+  return simplify([p1, ...mid, p2]);
+}
+function edgeGeom(e, idx) {
+  const A = endOf(e.s, idx), B = endOf(e.t, idx), st = e.style;
+  if (st.route === 'straight') {
+    const tA = A.n ? (A.port ? portPt(A.n, A.port) : null) : A.pt;
+    const tB = B.n ? (B.port ? portPt(B.n, B.port) : null) : B.pt;
+    const cA = A.n ? ctr(A.n) : A.pt, cB = B.n ? ctr(B.n) : B.pt;
+    if (A.n && A.n === B.n && !tA && !tB) return edgeGeom({ ...e, style: { ...st, route: 'orthogonal' } }, idx);
+    const p1 = tA || perimPt(A.n, tB || cB), p2 = tB || perimPt(B.n, tA || cA);
+    return { pts: [p1, p2] };
+  }
+  let pa = A.port, pb = B.port;
+  if (A.n && A.n === B.n) { pa = pa || 'e'; pb = pb || 'n'; }
+  if (!pa || !pb) { const ap = autoPorts(A, B); pa = pa || ap[0]; pb = pb || ap[1]; }
+  const p1 = A.n ? portPt(A.n, pa) : A.pt, p2 = B.n ? portPt(B.n, pb) : B.pt;
+  const d1 = PDIR[pa], d2 = PDIR[pb];
+  if (st.route === 'curved') {
+    const k = clamp(dist(p1, p2) * .45, 30, 180);
+    return { curve: { p1, p2, d1, d2, k }, pts: [p1, p2] };
+  }
+  return { pts: ortho(p1, d1, p2, d2) };
+}
+const unit = (a, b) => { const l = dist(a, b) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
+function arrowSVG(kind, tip, u, sw, col, bg) {
+  if (!kind || kind === 'none') return { svg: '', cut: 0 };
+  const L = 8 + sw * 2.2, W = L * .5, n = { x: -u.y, y: u.x };
+  const P = (a, b) => `${r2(tip.x - u.x * a + n.x * b)} ${r2(tip.y - u.y * a + n.y * b)}`;
+  const c = esc(col);
+  switch (kind) {
+    case 'open': return { svg: `<path d="M${P(L, W)}L${P(0, 0)}L${P(L, -W)}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`, cut: sw * .6 };
+    case 'diamond': case 'diamondOpen': { const D = L * 1.4; return { svg: `<path d="M${P(0, 0)}L${P(D / 2, W * .85)}L${P(D, 0)}L${P(D / 2, -W * .85)}Z" fill="${kind === 'diamond' ? c : esc(bg)}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`, cut: D }; }
+    case 'circle': case 'circleOpen': { const r = W * .8; return { svg: `<circle cx="${r2(tip.x - u.x * r)}" cy="${r2(tip.y - u.y * r)}" r="${r2(r)}" fill="${kind === 'circle' ? c : esc(bg)}" stroke="${c}" stroke-width="${sw}"/>`, cut: r * 2 }; }
+    default: return { svg: `<path d="M${P(0, 0)}L${P(L, W)}L${P(L * .78, 0)}L${P(L, -W)}Z" fill="${c}" stroke="${c}" stroke-width="${r2(Math.max(1, sw * .5))}" stroke-linejoin="round"/>`, cut: L * .75 };
+  }
+}
+function polyD(pts, r) {
+  let d = `M${r2(pts[0].x)} ${r2(pts[0].y)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], p = pts[i], b = pts[i + 1];
+    const l1 = dist(a, p), l2 = dist(p, b), rr = Math.min(r, l1 / 2, l2 / 2);
+    if (rr < .5) { d += `L${r2(p.x)} ${r2(p.y)}`; continue; }
+    const q1 = { x: p.x + (a.x - p.x) / l1 * rr, y: p.y + (a.y - p.y) / l1 * rr }, q2 = { x: p.x + (b.x - p.x) / l2 * rr, y: p.y + (b.y - p.y) / l2 * rr };
+    d += `L${r2(q1.x)} ${r2(q1.y)}Q${r2(p.x)} ${r2(p.y)} ${r2(q2.x)} ${r2(q2.y)}`;
+  }
+  const z = pts[pts.length - 1];
+  return d + `L${r2(z.x)} ${r2(z.y)}`;
+}
+const curveD = (c, cs = 0, ce = 0) => {
+  const a = { x: c.p1.x + c.d1[0] * cs, y: c.p1.y + c.d1[1] * cs }, b = { x: c.p2.x + c.d2[0] * ce, y: c.p2.y + c.d2[1] * ce };
+  return `M${r2(a.x)} ${r2(a.y)}C${r2(c.p1.x + c.d1[0] * c.k)} ${r2(c.p1.y + c.d1[1] * c.k)} ${r2(c.p2.x + c.d2[0] * c.k)} ${r2(c.p2.y + c.d2[1] * c.k)} ${r2(b.x)} ${r2(b.y)}`;
+};
+function bez(c, t) {
+  const P0 = c.p1, P1 = { x: c.p1.x + c.d1[0] * c.k, y: c.p1.y + c.d1[1] * c.k }, P2 = { x: c.p2.x + c.d2[0] * c.k, y: c.p2.y + c.d2[1] * c.k }, P3 = c.p2, m = 1 - t;
+  return { x: m * m * m * P0.x + 3 * m * m * t * P1.x + 3 * m * t * t * P2.x + t * t * t * P3.x, y: m * m * m * P0.y + 3 * m * m * t * P1.y + 3 * m * t * t * P2.y + t * t * t * P3.y };
+}
+function polyMid(pts) {
+  let total = 0; for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+  let h = total / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const l = dist(pts[i - 1], pts[i]);
+    if (h <= l) { const t = l ? h / l : 0; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }; }
+    h -= l;
+  }
+  return pts[0];
+}
+// full drawable data of an edge
+function edgeDraw(e, idx, bg) {
+  const g = edgeGeom(e, idx), st = e.style, sw = st.sw, col = st.stroke;
+  let d, hitD, mid, arrows = '';
+  if (g.curve) {
+    const c = g.curve;
+    const ue = { x: -c.d2[0], y: -c.d2[1] }, us = { x: -c.d1[0], y: -c.d1[1] };
+    const ae = arrowSVG(st.end, c.p2, ue, sw, col, bg), as = arrowSVG(st.start, c.p1, us, sw, col, bg);
+    d = curveD(c, as.cut, ae.cut); hitD = curveD(c); mid = bez(c, .5); arrows = ae.svg + as.svg;
+  } else {
+    const pts = g.pts.map(p => ({ ...p })), n = pts.length;
+    if (n < 2) return null;
+    const ue = unit(pts[n - 2], pts[n - 1]), us = unit(pts[1], pts[0]);
+    const ae = arrowSVG(st.end, pts[n - 1], ue, sw, col, bg), as = arrowSVG(st.start, pts[0], us, sw, col, bg);
+    hitD = polyD(pts, st.route === 'orthogonal' && st.rounded ? 8 : 0);
+    const L1 = dist(pts[n - 2], pts[n - 1]), L0 = dist(pts[0], pts[1]);
+    pts[n - 1] = { x: pts[n - 1].x - ue.x * Math.min(ae.cut, L1 * .9), y: pts[n - 1].y - ue.y * Math.min(ae.cut, L1 * .9) };
+    pts[0] = { x: pts[0].x - us.x * Math.min(as.cut, L0 * .9), y: pts[0].y - us.y * Math.min(as.cut, L0 * .9) };
+    d = polyD(pts, st.route === 'orthogonal' && st.rounded ? 8 : 0); mid = polyMid(g.pts); arrows = ae.svg + as.svg;
+  }
+  return { g, d, hitD, mid, arrows };
+}
+function edgeLabelSVG(e, mid, bg) {
+  if (!e.text) return '';
+  const st = { ...BASE, fontSize: e.style.fontSize, fontColor: e.style.fontColor };
+  const font = fontOf(st), lines = wrap(e.text, 180, font), lh = st.fontSize * 1.25;
+  const w = Math.max(...lines.map(l => textW(l, font))) + 8, h = lines.length * lh + 2;
+  const box = pad(mid.x - w / 2, mid.y - h / 2, w, h);
+  return `<rect x="${r2(box.x)}" y="${r2(box.y)}" width="${r2(w)}" height="${r2(h)}" fill="${esc(bg)}" opacity=".92"/>` + textSVG(e.text, { ...st, align: 'center', valign: 'middle' }, box);
+}
+function edgeSVG(e, idx, o) {
+  const r = edgeDraw(e, idx, o.bg);
+  if (!r) return '';
+  const st = e.style, da = dashArr(st.dash, st.sw);
+  const label = o.editing === e.id ? '' : edgeLabelSVG(e, r.mid, o.bg);
+  return `<g${o.exp ? '' : ` class="ed" data-id="${e.id}"`}${st.opacity < 100 ? ` opacity="${st.opacity / 100}"` : ''}>${o.exp ? '' : `<path class="hit" d="${r.hitD}" fill="none" stroke="transparent" stroke-width="14"/>`}<path d="${r.d}" fill="none" stroke="${esc(st.stroke)}" stroke-width="${st.sw}"${da ? ` stroke-dasharray="${da}"` : ''} stroke-linejoin="round" stroke-linecap="${st.dash === 'dotted' ? 'round' : 'butt'}"/>${r.arrows}${label}</g>`;
+}
+function nodeSVG(n, o) {
+  const d = sdef(n.type), st = n.style, below = d.label === 'below' || st.lb;
+  let body = d.draw(n.w, n.h, st);
+  if (st.shadow && body) body = `<g filter="url(#kshd)">${body}</g>`;
+  const txt = o.editing === n.id ? '' : textSVG(n.text, st, textBox(n), below);
+  return `<g${o.exp ? '' : ` class="nd" data-id="${n.id}"`} transform="translate(${r2(n.x)} ${r2(n.y)})"${st.opacity < 100 ? ` opacity="${st.opacity / 100}"` : ''}>${o.exp ? '' : `<rect class="hit" width="${n.w}" height="${n.h}" fill="transparent"/>`}${body}${txt}</g>`;
+}
+const SHADOW_DEF = '<filter id="kshd" x="-20%" y="-20%" width="150%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".2"/></filter>';
+function pageMarkup(p, o = {}) {
+  const idx = o.idx || pageIdx(p), bg = p.bg || '#ffffff';
+  let s = '';
+  for (const n of p.nodes) s += nodeSVG(n, o);
+  for (const e of p.edges) s += edgeSVG(e, idx, { ...o, bg });
+  return s;
+}
+function edgeBox(e, idx) {
+  const r = edgeDraw(e, idx, '#fff');
+  if (!r) return null;
+  const pts = r.g.curve ? [r.g.curve.p1, r.g.curve.p2, bez(r.g.curve, .25), bez(r.g.curve, .5), bez(r.g.curve, .75)] : r.g.pts;
+  const b = bboxOf(pts.map(p => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 })));
+  if (e.text) { const w = 190; return bboxOf([b, { x: r.mid.x - w / 2, y: r.mid.y - 14, w, h: 28 }]); }
+  return b;
+}
+function pageBounds(p, onlyIds) {
+  const idx = pageIdx(p), boxes = [];
+  for (const n of p.nodes) if (!onlyIds || onlyIds.has(n.id)) boxes.push(visBox(n));
+  for (const e of p.edges) if (!onlyIds || onlyIds.has(e.id)) { const b = edgeBox(e, idx); if (b) boxes.push(b); }
+  return bboxOf(boxes);
+}
+function pageSVG(p, content, onlyIds) {
+  const b = pageBounds(p, onlyIds) || { x: 0, y: 0, w: 200, h: 120 }, P = 20;
+  const x = Math.floor(b.x - P), y = Math.floor(b.y - P), w = Math.ceil(b.w + P * 2), h = Math.ceil(b.h + P * 2);
+  const sub = onlyIds ? { ...p, nodes: p.nodes.filter(n => onlyIds.has(n.id)), edges: p.edges.filter(e => onlyIds.has(e.id)) } : p;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="${w}px" height="${h}px" viewBox="${x} ${y} ${w} ${h}"${content ? ` content="${xa(content)}"` : ''}><defs>${SHADOW_DEF}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${esc(p.bg || '#ffffff')}"/>${pageMarkup(sub, { exp: true, idx: pageIdx(p) })}</svg>`;
+}
+
+// ===================== editor: state, view, interaction =====================
+let doc = null;
+let vp = { x: 0, y: 0, k: 1 };
+const vps = {};
+let sel = new Set();
+let hover = null, drag = null, editing = null, spaceDown = false;
+const settings = Object.assign({ snap: true, guides: true, gs: 10 }, JSON.parse(lsGet('kroki.settings') || '{}'));
+const saveSettings = () => lsSet('kroki.settings', JSON.stringify(settings));
+const svg = $('#cv'), world = $('#world'), layer = $('#layer'), ovl = $('#ovl'), gridR = $('#gridr'), gridP = $('#kgrid'), stage = $('#stage');
+const cur = () => doc.pages[doc.cur];
+const nodeById = id => cur().nodes.find(n => n.id === id);
+const edgeById = id => cur().edges.find(e => e.id === id);
+const selNodes = () => cur().nodes.filter(n => sel.has(n.id));
+const selEdges = () => cur().edges.filter(e => sel.has(e.id));
+const snapv = v => settings.snap ? Math.round(v / settings.gs) * settings.gs : Math.round(v);
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- undo ----------
+const undoS = [], redoS = [];
+let lastKey = null, lastT = 0;
+const snapDoc = () => JSON.stringify({ pages: doc.pages, cur: doc.cur });
+function pushUndo(key, pre) {
+  const now = Date.now();
+  if (key && key === lastKey && now - lastT < 900) { lastT = now; markDirty(); return; }
+  lastKey = key || null; lastT = now;
+  undoS.push(pre || snapDoc());
+  if (undoS.length > 150) undoS.shift();
+  redoS.length = 0;
+  markDirty();
+}
+function restore(s) {
+  const o = JSON.parse(s);
+  doc.pages = o.pages; doc.cur = clamp(o.cur, 0, o.pages.length - 1);
+  const ids = new Set([...cur().nodes.map(n => n.id), ...cur().edges.map(e => e.id)]);
+  sel = new Set([...sel].filter(i => ids.has(i)));
+  markDirty(); req('scene', 'ovl', 'panel', 'pages', 'view');
+}
+function undo() { if (editing) commitEdit(); if (!undoS.length) return; redoS.push(snapDoc()); restore(undoS.pop()); lastKey = null; }
+function redo() { if (!redoS.length) return; undoS.push(snapDoc()); restore(redoS.pop()); lastKey = null; }
+
+// ---------- render loop ----------
+const need = {};
+let rafId = 0;
+function req(...w) { for (const x of w) need[x] = 1; if (!rafId) rafId = requestAnimationFrame(frame); }
+function frame() {
+  rafId = 0;
+  const p = cur();
+  if (need.view) {
+    world.setAttribute('transform', `translate(${r2(vp.x)} ${r2(vp.y)}) scale(${vp.k})`);
+    drawGrid(); $('#zoomv').textContent = Math.round(vp.k * 100) + '%';
+  }
+  if (need.scene) {
+    layer.innerHTML = pageMarkup(p, { editing: editing && editing.id });
+    svg.style.background = p.bg || '#ffffff';
+    stage.classList.toggle('empty', !p.nodes.length && !p.edges.length);
+    if (!need.view) drawGrid();
+  }
+  if (need.scene || need.ovl || need.view) ovl.innerHTML = overlayMarkup();
+  if (need.panel) renderPanel();
+  if (need.pages) renderPages();
+  if (editing && (need.view || need.scene)) placeEditor();
+  for (const k in need) delete need[k];
+}
+function lum(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 1; const v = parseInt(m[1], 16); return ((v >> 16) * .299 + ((v >> 8) & 255) * .587 + (v & 255) * .114) / 255; }
+function drawGrid() {
+  const p = cur(), on = p.grid !== false;
+  gridR.style.display = on ? '' : 'none';
+  if (!on) return;
+  const r = svg.getBoundingClientRect(), k = vp.k, gs = settings.gs, M = gs * 5;
+  gridR.setAttribute('x', r2(-vp.x / k)); gridR.setAttribute('y', r2(-vp.y / k));
+  gridR.setAttribute('width', r2(r.width / k + 2)); gridR.setAttribute('height', r2(r.height / k + 2));
+  const dark = lum(p.bg) < .45, mi = dark ? 'rgba(255,255,255,.06)' : '#eef0f3', ma = dark ? 'rgba(255,255,255,.13)' : '#e0e4e9', u = r2(1 / k);
+  gridP.setAttribute('width', M); gridP.setAttribute('height', M);
+  let minor = '';
+  if (gs * k >= 6) for (let i = 1; i < 5; i++) minor += `M${i * gs} 0V${M}M0 ${i * gs}H${M}`;
+  gridP.innerHTML = (minor ? `<path d="${minor}" stroke="${mi}" stroke-width="${u}" fill="none"/>` : '') + `<path d="M0 0V${M}M0 0H${M}" stroke="${ma}" stroke-width="${u}" fill="none"/>`;
+}
+
+// ---------- overlay ----------
+const SELC = '#ffd84a', INK = '#101418';
+function outline(b, u, pad2 = 0) {
+  const x = r2(b.x - pad2), y = r2(b.y - pad2), w = r2(b.w + pad2 * 2), h = r2(b.h + pad2 * 2);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${SELC}" stroke-width="${r2(3 * u)}" pointer-events="none"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK}" stroke-width="${u}" stroke-dasharray="${r2(4 * u)} ${r2(3 * u)}" pointer-events="none"/>`;
+}
+function overlayMarkup() {
+  const p = cur(), idx = pageIdx(p), u = 1 / vp.k;
+  let s = '';
+  for (const e of p.edges) if (sel.has(e.id)) {
+    const r = edgeDraw(e, idx, p.bg); if (!r) continue;
+    s += `<path d="${r.hitD}" fill="none" stroke="${SELC}" stroke-width="${r2(6 * u)}" stroke-opacity=".75" stroke-linejoin="round" pointer-events="none"/>`;
+    const g = r.g, a = g.curve ? g.curve.p1 : g.pts[0], b = g.curve ? g.curve.p2 : g.pts[g.pts.length - 1];
+    for (const [pt, end] of [[a, 's'], [b, 't']]) {
+      const on = e[end] && e[end].id;
+      s += `<circle data-eh="${end}" data-id="${e.id}" cx="${r2(pt.x)}" cy="${r2(pt.y)}" r="${r2(5.5 * u)}" fill="${on ? SELC : '#fff'}" stroke="${INK}" stroke-width="${r2(1.3 * u)}" class="eh"/>`;
+    }
+  }
+  const sn = p.nodes.filter(n => sel.has(n.id));
+  for (const n of sn) s += outline(n, u, 2 * u);
+  if (sn.length === 1 && !(drag && drag.type === 'move' && drag.moved)) {
+    const n = sn[0], hs = 8 * u, pts = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+    for (const h in pts) {
+      if ((n.w * vp.k < 30 || n.h * vp.k < 30) && h.length === 1) continue;
+      const x = n.x + n.w * pts[h][0], y = n.y + n.h * pts[h][1];
+      s += `<rect data-h="${h}" class="hd hd-${h}" x="${r2(x - hs / 2)}" y="${r2(y - hs / 2)}" width="${r2(hs)}" height="${r2(hs)}" fill="#fff" stroke="${INK}" stroke-width="${r2(1.2 * u)}"/>`;
+    }
+  }
+  if (sn.length > 1) { const b = bboxOf(sn); s += `<rect x="${r2(b.x - 6 * u)}" y="${r2(b.y - 6 * u)}" width="${r2(b.w + 12 * u)}" height="${r2(b.h + 12 * u)}" fill="none" stroke="${INK}" stroke-opacity=".35" stroke-width="${u}" pointer-events="none"/>`; }
+  if (hover && !drag && !editing) { const n = idx.get(hover); if (n) s += quickArrows(n, u); }
+  if (drag && (drag.type === 'connect' || drag.type === 'reconnect') && drag.moved) s += connectPreview(p, idx, u);
+  if (drag && drag.type === 'band' && drag.r) { const b = drag.r; s += `<rect x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="${SELC}" fill-opacity=".16" stroke="${INK}" stroke-width="${u}" stroke-dasharray="${r2(4 * u)} ${r2(3 * u)}" pointer-events="none"/>`; }
+  if (drag && drag.guides) for (const g of drag.guides) s += `<line x1="${r2(g[0])}" y1="${r2(g[1])}" x2="${r2(g[2])}" y2="${r2(g[3])}" stroke="#e5484d" stroke-width="${r2(u)}" pointer-events="none"/>`;
+  return s;
+}
+function quickArrows(n, u) {
+  const vb = visBox(n), off = 20 * u, c = ctr(n);
+  const spots = { n: [c.x, n.y - off], e: [n.x + n.w + off, c.y], s: [c.x, vb.y + vb.h + off], w: [n.x - off, c.y] };
+  let s = '';
+  for (const d in spots) {
+    const [x, y] = spots[d], v = PDIR[d], pp = { x: -v[1], y: v[0] }, L = 7 * u, W = 6 * u;
+    const P = (a, b) => `${r2(x + v[0] * a + pp.x * b)} ${r2(y + v[1] * a + pp.y * b)}`;
+    s += `<g data-q="${d}" data-node="${n.id}" class="qa"><circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(11 * u)}" fill="transparent"/><path d="M${P(L, 0)}L${P(-L * .6, W)}L${P(-L * .6, -W)}Z" fill="${SELC}" stroke="${INK}" stroke-width="${r2(1.2 * u)}" stroke-linejoin="round"/></g>`;
+  }
+  return s;
+}
+function connectPreview(p, idx, u) {
+  let e;
+  if (drag.type === 'connect') e = mkEdge({ id: drag.from, port: null }, drag.tid ? { id: drag.tid, port: drag.tport } : { x: drag.pt.x, y: drag.pt.y }, { style: lastEdgeStyle() });
+  else { const o = edgeById(drag.id); if (!o) return ''; e = JSON.parse(JSON.stringify(o)); e[drag.end] = drag.tid ? { id: drag.tid, port: drag.tport } : { x: drag.pt.x, y: drag.pt.y }; }
+  const r = edgeDraw(e, idx, p.bg);
+  let s = r ? `<path d="${r.d}" fill="none" stroke="${INK}" stroke-width="${r2(1.5 * u)}" stroke-dasharray="${r2(5 * u)} ${r2(4 * u)}" pointer-events="none"/>${r.arrows}` : '';
+  if (drag.tid) {
+    const t = idx.get(drag.tid);
+    if (t) {
+      s += outline(t, u, 3 * u);
+      for (const k in PORTS) { const q = portPt(t, k), on = drag.tport === k; s += `<circle cx="${r2(q.x)}" cy="${r2(q.y)}" r="${r2((on ? 6 : 4) * u)}" fill="${on ? SELC : '#fff'}" stroke="${INK}" stroke-width="${r2(1.2 * u)}" pointer-events="none"/>`; }
+    }
+  }
+  return s;
+}
+
+// ---------- coordinates & hit testing ----------
+function toWorld(ev) { const r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left - vp.x) / vp.k, y: (ev.clientY - r.top - vp.y) / vp.k }; }
+function nodeAt(p, exclude) {
+  const ns = cur().nodes, m = 4 / vp.k;
+  for (let i = ns.length - 1; i >= 0; i--) {
+    const n = ns[i];
+    if (n.id === exclude) continue;
+    if (p.x >= n.x - m && p.x <= n.x + n.w + m && p.y >= n.y - m && p.y <= n.y + n.h + m) return n;
+  }
+  return null;
+}
+function nearestPort(n, p, tol) {
+  let best = null, bd = tol;
+  for (const k in PORTS) { const d = dist(portPt(n, k), p); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+const lastEdgeStyle = () => { const e = cur().edges[cur().edges.length - 1]; const st = Object.assign({}, EBASE); if (e) for (const k of ['route', 'stroke', 'sw', 'rounded']) st[k] = e.style[k]; return st; };
+
+// ---------- pointer ----------
+function onDown(ev) {
+  if (editing) commitEdit();
+  closeMenus();
+  if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+  if (ev.button === 2) return;
+  const p = toWorld(ev), t = ev.target;
+  try { svg.setPointerCapture(ev.pointerId); } catch (e) { }
+  if (ev.button === 1 || spaceDown) { drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, vx: vp.x, vy: vp.y }; stage.classList.add('panning'); ev.preventDefault(); return; }
+  const h = t.closest('[data-h]');
+  if (h) { const n = selNodes()[0]; if (n) { drag = { type: 'resize', h: h.dataset.h, n, b0: { x: n.x, y: n.y, w: n.w, h: n.h }, p0: p, pre: snapDoc() }; return; } }
+  const eh = t.closest('[data-eh]');
+  if (eh) { drag = { type: 'reconnect', id: eh.dataset.id, end: eh.dataset.eh, p0: p, pt: p, moved: false, pre: snapDoc() }; return; }
+  const q = t.closest('[data-q]');
+  if (q) { drag = { type: 'connect', from: q.dataset.node, port: q.dataset.q, p0: p, pt: p, moved: false }; return; }
+  const nd = t.closest('.nd'), ed = t.closest('.ed'), multi = ev.shiftKey || ev.metaKey || ev.ctrlKey;
+  if (nd) {
+    const id = nd.dataset.id;
+    if (multi) { if (sel.has(id)) { sel.delete(id); req('ovl', 'panel'); drag = null; return; } sel.add(id); }
+    else if (!sel.has(id)) sel = new Set([id]);
+    startMove(p, id); req('ovl', 'panel'); return;
+  }
+  if (ed) {
+    const id = ed.dataset.id;
+    if (multi) { sel.has(id) ? sel.delete(id) : sel.add(id); } else sel = new Set([id]);
+    drag = null; hover = null; req('ovl', 'panel'); return;
+  }
+  if (!multi) sel.clear();
+  drag = { type: 'band', p0: p, r: null, base: new Set(sel) };
+  req('ovl', 'panel');
+}
+function startMove(p, clickId) {
+  const moving = selNodes(), ids = new Set(moving.map(n => n.id));
+  for (const c of moving) if (sdef(c.type).container) for (const n of cur().nodes) if (!ids.has(n.id) && inside(n, c)) ids.add(n.id);
+  const list = cur().nodes.filter(n => ids.has(n.id)), pts = [];
+  for (const e of selEdges()) for (const end of ['s', 't']) if (!e[end].id) pts.push({ o: e[end], x: e[end].x, y: e[end].y });
+  drag = { type: 'move', p0: p, items: list.map(n => ({ n, x: n.x, y: n.y })), pts, ids, bb0: bboxOf(list) || { x: p.x, y: p.y, w: 0, h: 0 }, pre: snapDoc(), moved: false, clickId };
+}
+function snapMove(bb, ids) {
+  const T = 6 / vp.k, xs = [bb.x, bb.x + bb.w / 2, bb.x + bb.w], ys = [bb.y, bb.y + bb.h / 2, bb.y + bb.h];
+  let bx = null, by = null;
+  if (settings.guides) for (const n of cur().nodes) {
+    if (ids.has(n.id)) continue;
+    const cx = [n.x, n.x + n.w / 2, n.x + n.w], cy = [n.y, n.y + n.h / 2, n.y + n.h];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const dx = cx[j] - xs[i], dy = cy[j] - ys[i];
+      if (Math.abs(dx) < T && (!bx || Math.abs(dx) < Math.abs(bx.d))) bx = { d: dx, v: cx[j], n };
+      if (Math.abs(dy) < T && (!by || Math.abs(dy) < Math.abs(by.d))) by = { d: dy, v: cy[j], n };
+    }
+  }
+  const gs = settings.gs;
+  const dx = bx ? bx.d : settings.snap ? Math.round(bb.x / gs) * gs - bb.x : 0;
+  const dy = by ? by.d : settings.snap ? Math.round(bb.y / gs) * gs - bb.y : 0;
+  const guides = [];
+  if (bx) { const y1 = Math.min(bb.y + dy, bx.n.y), y2 = Math.max(bb.y + dy + bb.h, bx.n.y + bx.n.h); guides.push([bx.v, y1 - 10, bx.v, y2 + 10]); }
+  if (by) { const x1 = Math.min(bb.x + dx, by.n.x), x2 = Math.max(bb.x + dx + bb.w, by.n.x + by.n.w); guides.push([x1 - 10, by.v, x2 + 10, by.v]); }
+  return { dx, dy, guides };
+}
+function onMove(ev) {
+  const p = toWorld(ev);
+  if (!drag) {
+    const t = ev.target, q = t.closest && t.closest('[data-q]'), nd = t.closest && t.closest('.nd');
+    let h = q ? q.dataset.node : nd ? nd.dataset.id : null;
+    if (!h && hover) { const n = nodeById(hover); if (n) { const m = 30 / vp.k, vb = visBox(n); if (p.x > vb.x - m && p.x < vb.x + vb.w + m && p.y > vb.y - m && p.y < vb.y + vb.h + m) h = hover; } }
+    if (h !== hover) { hover = h; req('ovl'); }
+    return;
+  }
+  const d = drag;
+  if (d.type === 'pan') { vp.x = d.vx + ev.clientX - d.sx; vp.y = d.vy + ev.clientY - d.sy; req('view'); return; }
+  if (d.type === 'move') {
+    let dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+    if (!d.moved && Math.hypot(dx, dy) * vp.k < 3) return;
+    d.moved = true; hover = null;
+    d.guides = null;
+    if (!ev.altKey) { const sm = snapMove({ ...d.bb0, x: d.bb0.x + dx, y: d.bb0.y + dy }, d.ids); dx += sm.dx; dy += sm.dy; d.guides = sm.guides; }
+    for (const it of d.items) { it.n.x = r2(it.x + dx); it.n.y = r2(it.y + dy); }
+    for (const it of d.pts) { it.o.x = r2(it.x + dx); it.o.y = r2(it.y + dy); }
+    req('scene'); return;
+  }
+  if (d.type === 'resize') {
+    const b = d.b0, n = d.n, hd = d.h, gs = settings.gs, sn = settings.snap && !ev.altKey;
+    let x = b.x, y = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+    if (hd.includes('e')) x2 = b.x + b.w + p.x - d.p0.x;
+    if (hd.includes('w')) x = b.x + p.x - d.p0.x;
+    if (hd.includes('s')) y2 = b.y + b.h + p.y - d.p0.y;
+    if (hd.includes('n')) y = b.y + p.y - d.p0.y;
+    if (sn) { if (hd.includes('e')) x2 = Math.round(x2 / gs) * gs; if (hd.includes('w')) x = Math.round(x / gs) * gs; if (hd.includes('s')) y2 = Math.round(y2 / gs) * gs; if (hd.includes('n')) y = Math.round(y / gs) * gs; }
+    let w = Math.max(10, x2 - x), h = Math.max(10, y2 - y);
+    const df = sdef(n.type);
+    if (ev.shiftKey !== !!(df.icon || n.type === 'circle' || n.type === 'actor')) {
+      const ratio = b.w / b.h;
+      if (hd.length === 2) { if (w / h > ratio) h = w / ratio; else w = h * ratio; }
+      else if (hd === 'e' || hd === 'w') h = w / ratio; else w = h * ratio;
+    }
+    n.x = r2(hd.includes('w') ? b.x + b.w - w : b.x); n.y = r2(hd.includes('n') ? b.y + b.h - h : b.y);
+    n.w = r2(w); n.h = r2(h);
+    req('scene'); return;
+  }
+  if (d.type === 'connect' || d.type === 'reconnect') {
+    d.pt = p; if (!d.moved && dist(p, d.p0) * vp.k > 4) d.moved = true;
+    const ex = d.type === 'connect' ? d.from : null;
+    const t = nodeAt(p, ex);
+    d.tid = t ? t.id : null; d.tport = t ? nearestPort(t, p, 16 / vp.k) : null;
+    hover = null; req('ovl'); return;
+  }
+  if (d.type === 'band') {
+    d.r = { x: Math.min(p.x, d.p0.x), y: Math.min(p.y, d.p0.y), w: Math.abs(p.x - d.p0.x), h: Math.abs(p.y - d.p0.y) };
+    const s2 = new Set(d.base), idx = pageIdx(cur());
+    if (d.r.w * vp.k > 3 || d.r.h * vp.k > 3) {
+      for (const n of cur().nodes) if (inside(n, d.r)) s2.add(n.id);
+      for (const e of cur().edges) { const b = edgeBox(e, idx); if (b && inside({ x: b.x + 6, y: b.y + 6, w: b.w - 12, h: b.h - 12 }, d.r)) s2.add(e.id); }
+    }
+    sel = s2; req('ovl'); return;
+  }
+}
+function onUp(ev) {
+  const d = drag; drag = null;
+  stage.classList.remove('panning');
+  if (!d) return;
+  if (d.type === 'move') {
+    if (d.moved) pushUndo(null, d.pre);
+    else if (d.clickId && sel.size > 1 && !(ev.shiftKey || ev.metaKey || ev.ctrlKey)) sel = new Set([d.clickId]);
+    req('scene', 'ovl', 'panel');
+  } else if (d.type === 'resize') {
+    const b = d.b0, n = d.n; if (b.x !== n.x || b.y !== n.y || b.w !== n.w || b.h !== n.h) pushUndo(null, d.pre);
+    req('scene', 'ovl', 'panel');
+  } else if (d.type === 'connect') {
+    if (!d.moved) { quickClone(d.from, d.port); return; }
+    const p = d.pt;
+    const e = mkEdge({ id: d.from, port: null }, d.tid ? { id: d.tid, port: d.tport } : { x: r2(p.x), y: r2(p.y) }, { style: lastEdgeStyle() });
+    pushUndo(); cur().edges.push(e); sel = new Set([e.id]); req('scene', 'ovl', 'panel');
+  } else if (d.type === 'reconnect') {
+    const e = edgeById(d.id);
+    if (e && d.moved) { e[d.end] = d.tid ? { id: d.tid, port: d.tport } : { x: r2(d.pt.x), y: r2(d.pt.y) }; pushUndo(null, d.pre); }
+    req('scene', 'ovl', 'panel');
+  } else if (d.type === 'band') req('ovl', 'panel');
+  else req('ovl');
+}
+function quickClone(id, dir) {
+  const n = nodeById(id); if (!n) return;
+  const c = JSON.parse(JSON.stringify(n)); c.id = nid('n'); c.text = '';
+  const gap = 70, vb = visBox(n), v = PDIR[dir];
+  const step = { x: v[0] * (n.w + gap), y: v[1] * ((dir === 's' ? vb.h : n.h) + gap) };
+  c.x = n.x + step.x; c.y = n.y + step.y;
+  for (let i = 0; i < 6 && cur().nodes.some(o => o.id !== n.id && !sdef(o.type).container && hits(o, c)); i++) {
+    if (v[0]) c.y += n.h + 30; else c.x += n.w + 30;
+  }
+  pushUndo();
+  cur().nodes.push(c);
+  cur().edges.push(mkEdge({ id: n.id, port: null }, { id: c.id, port: null }, { style: lastEdgeStyle() }));
+  sel = new Set([c.id]); req('scene', 'ovl', 'panel');
+  startEdit(c.id, '', true);
+}
+function onDbl(ev) {
+  const t = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
+  if (!t.closest) return;
+  if (t.closest('[data-h],[data-q],[data-eh]')) return;
+  const nd = t.closest('.nd'), ed = t.closest('.ed');
+  if (nd) return startEdit(nd.dataset.id);
+  if (ed) return startEdit(ed.dataset.id);
+  const p = toWorld(ev), n = mkNode('text', snapv(p.x - 50), snapv(p.y - 15), { text: '' });
+  pushUndo(); cur().nodes.push(n); sel = new Set([n.id]);
+  startEdit(n.id, '', false, true);
+}
+function onWheel(ev) {
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect(), f = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1;
+  if (ev.ctrlKey || ev.metaKey) zoomAt(Math.exp(-ev.deltaY * f * (ev.ctrlKey && !ev.metaKey && Math.abs(ev.deltaY) < 30 ? .012 : .0022)), ev.clientX - r.left, ev.clientY - r.top);
+  else { let dx = ev.deltaX * f, dy = ev.deltaY * f; if (ev.shiftKey && !dx) { dx = dy; dy = 0; } vp.x -= dx; vp.y -= dy; req('view'); }
+}
+function zoomAt(f, sx, sy) {
+  const k2 = clamp(vp.k * f, .1, 5), wx = (sx - vp.x) / vp.k, wy = (sy - vp.y) / vp.k;
+  vp.k = k2; vp.x = sx - wx * k2; vp.y = sy - wy * k2; req('view');
+}
+function zoomBy(f) { const r = svg.getBoundingClientRect(); zoomAt(f, r.width / 2, r.height / 2); }
+function zoomTo(k) { zoomBy(k / vp.k); }
+function fitTo(b, maxK = 1) {
+  const r = svg.getBoundingClientRect();
+  if (!b) { vp = { x: r.width / 2, y: r.height / 2, k: 1 }; req('view'); return; }
+  const k = clamp(Math.min((r.width - 80) / Math.max(b.w, 1), (r.height - 80) / Math.max(b.h, 1), maxK), .1, 5);
+  vp = { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: r.height / 2 - (b.y + b.h / 2) * k };
+  req('view', 'ovl');
+}
+const fit = () => fitTo(pageBounds(cur()), 1.2);
+
+// ---------- text editing ----------
+const ta = $('#editor');
+function startEdit(id, initial, fromClone, temp) {
+  const n = nodeById(id), e = n ? null : edgeById(id), o = n || e;
+  if (!o) return;
+  if (editing) commitEdit();
+  editing = { id, n, e, orig: o.text, temp: !!temp };
+  ta.value = initial != null ? initial : o.text;
+  const st = n ? n.style : { ...BASE, fontSize: e.style.fontSize, fontColor: e.style.fontColor };
+  ta.style.fontFamily = famOf(st); ta.style.fontWeight = st.bold ? '700' : '400'; ta.style.fontStyle = st.italic ? 'italic' : 'normal';
+  ta.style.color = st.fontColor; ta.style.textAlign = n && !(sdef(n.type).label === 'below' || st.lb) ? st.align : 'center';
+  ta.hidden = false; hover = null;
+  req('scene', 'ovl');
+  placeEditor();
+  ta.focus({ preventScroll: true });
+  if (initial == null) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function placeEditor() {
+  if (!editing) return;
+  const k = vp.k, n = editing.n, e = editing.e;
+  let st, b;
+  if (n) {
+    st = n.style; const tb = textBox(n), below = sdef(n.type).label === 'below' || st.lb;
+    b = { x: n.x + tb.x, y: n.y + tb.y, w: Math.max(tb.w, 60), h: below ? 0 : tb.h };
+    if (b.w > tb.w) b.x -= (b.w - tb.w) / 2;
+  } else {
+    st = { ...BASE, fontSize: e.style.fontSize }; const r = edgeDraw(e, pageIdx(cur()), '#fff'); const m = r ? r.mid : { x: 0, y: 0 };
+    b = { x: m.x - 90, y: m.y - st.fontSize, w: 180, h: st.fontSize * 2 };
+  }
+  const fs = st.fontSize * k, lh = fs * 1.25;
+  ta.style.fontSize = fs + 'px'; ta.style.lineHeight = lh + 'px';
+  ta.style.width = (b.w * k + 8) + 'px'; ta.style.height = 'auto';
+  const hgt = Math.max(ta.scrollHeight, lh + 4);
+  ta.style.height = hgt + 'px';
+  let top = b.y * k + vp.y;
+  const va = n && !(sdef(n.type).label === 'below' || st.lb) ? st.valign : (n ? 'top' : 'middle');
+  if (va === 'middle') top += (b.h * k - hgt) / 2; else if (va === 'bottom') top += b.h * k - hgt;
+  ta.style.left = (b.x * k + vp.x - 4) + 'px'; ta.style.top = top + 'px';
+}
+function commitEdit(cancel) {
+  if (!editing) return;
+  const ed = editing, o = ed.n || ed.e, t = ta.value;
+  editing = null; ta.hidden = true;
+  if (ed.temp && !t.trim()) {
+    const i = cur().nodes.indexOf(o); if (i >= 0) cur().nodes.splice(i, 1);
+    undoS.pop(); sel.delete(o.id);
+  } else if (!cancel && t !== ed.orig) { pushUndo(); o.text = t; }
+  req('scene', 'ovl', 'panel');
+}
+ta.addEventListener('input', placeEditor);
+ta.addEventListener('keydown', ev => {
+  ev.stopPropagation();
+  if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) || ev.key === 'Tab') { ev.preventDefault(); commitEdit(); }
+});
+ta.addEventListener('blur', () => commitEdit());
+
+// ---------- edit operations ----------
+function deleteSel() {
+  if (!sel.size) return;
+  pushUndo();
+  const p = cur();
+  p.nodes = p.nodes.filter(n => !sel.has(n.id));
+  const alive = new Set(p.nodes.map(n => n.id));
+  p.edges = p.edges.filter(e => !sel.has(e.id) && (!e.s.id || alive.has(e.s.id)) && (!e.t.id || alive.has(e.t.id)));
+  sel.clear(); hover = null; req('scene', 'ovl', 'panel');
+}
+function cloneSet(nodes, edges, dx, dy) {
+  const map = new Map(), outN = [], outE = [];
+  for (const n of nodes) { const c = JSON.parse(JSON.stringify(n)); c.id = nid('n'); c.x = r2(c.x + dx); c.y = r2(c.y + dy); map.set(n.id, c.id); outN.push(c); }
+  for (const e of edges) {
+    const c = JSON.parse(JSON.stringify(e)); c.id = nid('e');
+    for (const end of ['s', 't']) {
+      if (c[end].id) { if (map.has(c[end].id)) c[end].id = map.get(c[end].id); else { const o = nodeById(c[end].id); const pt = o ? ctr(o) : { x: 0, y: 0 }; c[end] = { x: pt.x + dx, y: pt.y + dy }; } }
+      else { c[end].x += dx; c[end].y += dy; }
+    }
+    outE.push(c);
+  }
+  return { nodes: outN, edges: outE };
+}
+function selectionEdges() {
+  const ids = new Set(selNodes().map(n => n.id));
+  return cur().edges.filter(e => sel.has(e.id) || (e.s.id && e.t.id && ids.has(e.s.id) && ids.has(e.t.id)));
+}
+function duplicate() {
+  const ns = selNodes(), es = selectionEdges(); if (!ns.length && !es.length) return;
+  const c = cloneSet(ns, es, 20, 20);
+  pushUndo(); cur().nodes.push(...c.nodes); cur().edges.push(...c.edges);
+  sel = new Set([...c.nodes.map(n => n.id), ...c.edges.map(e => e.id)]); req('scene', 'ovl', 'panel');
+}
+function reorder(front) {
+  if (!sel.size) return; pushUndo(); const p = cur();
+  for (const k of ['nodes', 'edges']) { const a = p[k].filter(x => sel.has(x.id)), b = p[k].filter(x => !sel.has(x.id)); p[k] = front ? [...b, ...a] : [...a, ...b]; }
+  req('scene', 'ovl');
+}
+function selectAll() { sel = new Set([...cur().nodes.map(n => n.id), ...cur().edges.map(e => e.id)]); req('ovl', 'panel'); }
+function nudge(dx, dy) {
+  const ns = selNodes(); if (!ns.length) return;
+  pushUndo('nudge');
+  for (const n of ns) { n.x = r2(n.x + dx); n.y = r2(n.y + dy); }
+  req('scene', 'ovl', 'panel');
+}
+function align(how) {
+  const ns = selNodes(); if (ns.length < 2) return; const b = bboxOf(ns); pushUndo();
+  for (const n of ns) {
+    if (how === 'left') n.x = b.x; if (how === 'right') n.x = b.x + b.w - n.w; if (how === 'center') n.x = r2(b.x + b.w / 2 - n.w / 2);
+    if (how === 'top') n.y = b.y; if (how === 'bottom') n.y = b.y + b.h - n.h; if (how === 'middle') n.y = r2(b.y + b.h / 2 - n.h / 2);
+  }
+  req('scene', 'ovl', 'panel');
+}
+function distribute(axis) {
+  const ns = selNodes(); if (ns.length < 3) return; pushUndo();
+  const X = axis === 'h', a = [...ns].sort((p, q) => X ? p.x - q.x : p.y - q.y);
+  const first = a[0], last = a[a.length - 1];
+  const total = X ? last.x + last.w - first.x : last.y + last.h - first.y;
+  const sizes = a.reduce((s, n) => s + (X ? n.w : n.h), 0), gap = (total - sizes) / (a.length - 1);
+  let pos = X ? first.x : first.y;
+  for (const n of a) { if (X) n.x = r2(pos); else n.y = r2(pos); pos += (X ? n.w : n.h) + gap; }
+  req('scene', 'ovl', 'panel');
+}
+function toggleText(k) { const ns = selNodes(); if (!ns.length) return; pushUndo(); const v = !ns[0].style[k]; for (const n of ns) n.style[k] = v; req('scene', 'panel'); }
+let styleClip = null;
+function copyStyle() { const n = selNodes()[0], e = selEdges()[0]; if (n) styleClip = { kind: 'n', st: { ...n.style } }; else if (e) styleClip = { kind: 'e', st: { ...e.style } }; if (styleClip) toast('Stil kopyalandı'); }
+function pasteStyle() {
+  if (!styleClip) return; pushUndo();
+  if (styleClip.kind === 'n') for (const n of selNodes()) Object.assign(n.style, styleClip.st);
+  else for (const e of selEdges()) Object.assign(e.style, styleClip.st);
+  req('scene', 'panel');
+}
+
+// ---------- clipboard (draw.io-compatible XML) ----------
+let clipXML = '', pasteCount = 0, pendingPaste = 0;
+function copySel(cut) {
+  const ns = selNodes(), es = selectionEdges(); if (!ns.length && !es.length) return null;
+  clipXML = modelXML({ ...cur(), nodes: ns, edges: es }); pasteCount = 0;
+  if (cut) deleteSel();
+  return clipXML;
+}
+let pendingClip = 0;
+function clipEvent(ev, cut) {
+  clearTimeout(pendingClip); pendingClip = 0;
+  if (isField() || !sel.size) return;
+  const x = copySel(cut);
+  if (x) { ev.clipboardData.setData('text/plain', x); ev.preventDefault(); }
+}
+document.addEventListener('copy', ev => clipEvent(ev, false));
+document.addEventListener('cut', ev => clipEvent(ev, true));
+document.addEventListener('paste', ev => {
+  if (isField()) return;
+  pendingPaste = 0;
+  const files = [...(ev.clipboardData.files || [])];
+  const txt = ev.clipboardData.getData('text/plain');
+  ev.preventDefault();
+  if (files.length && !txt) { openFiles(files); return; }
+  pasteText(txt || clipXML);
+});
+async function pasteText(txt) {
+  if (!txt) return;
+  if (/mxGraphModel|mxfile|%3CmxGraphModel|%3Cmxfile/.test(txt.slice(0, 4000))) {
+    try {
+      const pages = await parseDrawio(txt);
+      const src = pages[0]; if (!src || (!src.nodes.length && !src.edges.length)) return;
+      let dx, dy;
+      if (txt === clipXML) { pasteCount++; dx = dy = 20 * pasteCount; }
+      else { const b = pageBounds(src), r = svg.getBoundingClientRect(); const c = { x: (r.width / 2 - vp.x) / vp.k, y: (r.height / 2 - vp.y) / vp.k }; dx = snapv(c.x - b.x - b.w / 2); dy = snapv(c.y - b.y - b.h / 2); }
+      for (const n of src.nodes) { n.x = r2(n.x + dx); n.y = r2(n.y + dy); }
+      for (const e of src.edges) for (const end of ['s', 't']) if (!e[end].id) { e[end].x += dx; e[end].y += dy; }
+      pushUndo(); cur().nodes.push(...src.nodes); cur().edges.push(...src.edges);
+      sel = new Set([...src.nodes.map(n => n.id), ...src.edges.map(e => e.id)]); req('scene', 'ovl', 'panel');
+    } catch (e) { toast('Yapıştırılamadı: ' + (e.message || e)); }
+    return;
+  }
+  if (txt.length > 3000) return toast('Metin çok uzun');
+  const r = svg.getBoundingClientRect(), c = { x: (r.width / 2 - vp.x) / vp.k, y: (r.height / 2 - vp.y) / vp.k };
+  const n = mkNode('text', snapv(c.x - 80), snapv(c.y - 15), { w: 160, h: 30, text: txt.trim() });
+  pushUndo(); cur().nodes.push(n); sel = new Set([n.id]); req('scene', 'ovl', 'panel');
+}
+const isField = () => { const a = document.activeElement; return a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', ev => {
+  if (modalOpen()) { if (ev.key === 'Escape') closeModal(); return; }
+  if (isField()) return;
+  const mod = ev.ctrlKey || ev.metaKey, k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  if (ev.key === ' ') { if (!spaceDown) { spaceDown = true; stage.classList.add('space'); } ev.preventDefault(); return; }
+  if (mod) {
+    if (k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
+    else if (k === 'y') { ev.preventDefault(); redo(); }
+    else if (k === 'a') { ev.preventDefault(); selectAll(); }
+    else if (k === 'd') { ev.preventDefault(); duplicate(); }
+    else if (k === 's') { ev.preventDefault(); ev.shiftKey ? cmd('saveas') : cmd('save'); }
+    else if (k === 'o') { ev.preventDefault(); cmd('open'); }
+    else if (k === '=' || k === '+') { ev.preventDefault(); zoomBy(1.2); }
+    else if (k === '-') { ev.preventDefault(); zoomBy(1 / 1.2); }
+    else if (k === '0') { ev.preventDefault(); zoomTo(1); }
+    else if (k === 'h' && ev.shiftKey) { ev.preventDefault(); fit(); }
+    else if (k === 'f' && ev.shiftKey) { ev.preventDefault(); reorder(true); }
+    else if (k === 'b' && ev.shiftKey) { ev.preventDefault(); reorder(false); }
+    else if (k === 'b') { ev.preventDefault(); toggleText('bold'); }
+    else if (k === 'i') { ev.preventDefault(); toggleText('italic'); }
+    else if (k === 'u') { ev.preventDefault(); toggleText('underline'); }
+    else if (k === 'c' || k === 'x') { const cut = k === 'x'; clearTimeout(pendingClip); pendingClip = setTimeout(() => { pendingClip = 0; copySel(cut); }, 120); }
+    else if (k === 'v') { pendingPaste = setTimeout(() => { if (pendingPaste) { pendingPaste = 0; pasteText(clipXML); } }, 120); }
+    return;
+  }
+  if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); deleteSel(); return; }
+  if (k === 'Escape') { sel.clear(); closeMenus(); req('ovl', 'panel'); return; }
+  if (k.startsWith('Arrow')) {
+    ev.preventDefault(); const s = ev.shiftKey ? settings.gs : 1;
+    nudge(k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0); return;
+  }
+  if ((k === 'F2' || k === 'Enter') && sel.size === 1) { ev.preventDefault(); startEdit([...sel][0]); return; }
+  if (ev.key.length === 1 && !ev.altKey && sel.size === 1) { ev.preventDefault(); startEdit([...sel][0], ev.key); }
+});
+document.addEventListener('keyup', ev => { if (ev.key === ' ') { spaceDown = false; stage.classList.remove('space'); } });
+window.addEventListener('blur', () => { spaceDown = false; stage.classList.remove('space'); });
+
+svg.addEventListener('pointerdown', onDown);
+svg.addEventListener('pointermove', onMove);
+svg.addEventListener('pointerup', onUp);
+svg.addEventListener('pointercancel', onUp);
+svg.addEventListener('dblclick', onDbl);
+svg.addEventListener('wheel', onWheel, { passive: false });
+svg.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; req('ovl'); } });
+let pendingFit = true;
+new ResizeObserver(() => { if (pendingFit && doc && svg.clientWidth > 80 && svg.clientHeight > 80) { pendingFit = false; fit(); } req('view'); }).observe(svg);
+
+// ===================== io: draw.io XML, PNG/SVG, files =====================
+const ARROW_MX = { none: ['none', 0], arrow: ['classic', 1], open: ['open', 0], diamond: ['diamond', 1], diamondOpen: ['diamond', 0], circle: ['oval', 1], circleOpen: ['oval', 0] };
+const MXSHAPE = {
+  rect: '', rounded: '', process: '', ellipse: 'ellipse;', circle: 'ellipse;aspect=fixed;', connector: 'ellipse;aspect=fixed;',
+  diamond: 'rhombus;', decision: 'rhombus;', triangle: 'triangle;direction=north;',
+  hexagon: 'shape=hexagon;perimeter=hexagonPerimeter2;fixedSize=1;size=24;',
+  parallelogram: 'shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=20;', data: 'shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=20;',
+  trapezoid: 'shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1;size=20;', step: 'shape=step;perimeter=stepPerimeter;fixedSize=1;size=18;',
+  blockArrow: 'shape=singleArrow;arrowWidth=0.44;arrowSize=0.25;', cylinder: 'shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;',
+  document: 'shape=document;boundedLbl=1;size=0.2;', cloud: 'ellipse;shape=cloud;', note: 'shape=note;size=16;', sticky: 'shape=note;size=18;',
+  text: 'text;', heading: 'text;', actor: 'shape=umlActor;outlineConnect=0;', container: 'swimlane;startSize=30;', boundary: 'container=1;collapsible=0;',
+  terminator: 'rounded=1;arcSize=50;', predefined: 'shape=process;backgroundOutline=1;size=0.1;', manualInput: 'shape=manualInput;size=17;',
+  delay: 'shape=delay;', offpage: 'shape=offPageConnector;size=0.38;', image: 'shape=image;imageAspect=0;'
+};
+const b64u = s => btoa(unescape(encodeURIComponent(s)));
+const htmlv = t => esc(t).replace(/\n/g, '<br>');
+function nodeStyleStr(n) {
+  const d = sdef(n.type), st = n.style, o = [];
+  let base = MXSHAPE[n.type];
+  if (d.icon) base = `shape=image;imageAspect=0;aspect=fixed;image=data:image/svg+xml,${b64u(`<svg xmlns="http://www.w3.org/2000/svg" width="${n.w}" height="${n.h}" viewBox="0 0 ${n.w} ${n.h}">${d.draw(n.w, n.h, st)}</svg>`)};`;
+  if (n.type === 'image' && st.image) base = `shape=image;imageAspect=0;image=${st.image.replace(/;base64,/, ',')};`;
+  o.push((base ?? '') + `kroki=${n.type}`, 'whiteSpace=wrap', 'html=1');
+  if (n.type !== 'image' && !d.icon) { o.push('fillColor=' + st.fill, 'strokeColor=' + st.stroke); }
+  o.push('strokeWidth=' + st.sw);
+  if (st.dash !== 'solid') o.push('dashed=1', st.dash === 'dotted' ? 'dashPattern=1 3' : 'dashPattern=8 6');
+  if (d.rad && st.radius > 0) o.push('rounded=1', 'absoluteArcSize=1', 'arcSize=' + st.radius * 2);
+  if (st.opacity < 100) o.push('opacity=' + st.opacity);
+  if (st.shadow) o.push('shadow=1');
+  o.push('fontSize=' + st.fontSize, 'fontColor=' + st.fontColor, 'fontFamily=' + st.fontFamily, 'fontStyle=' + ((st.bold ? 1 : 0) | (st.italic ? 2 : 0) | (st.underline ? 4 : 0)));
+  if (d.label === 'below' || st.lb) o.push('verticalLabelPosition=bottom', 'verticalAlign=top', 'labelPosition=center', 'align=center');
+  else o.push('align=' + st.align, 'verticalAlign=' + st.valign);
+  if (d.label === 'below' || st.lb) o.push('krokiLb=' + (st.lb ? 1 : 0));
+  return o.join(';') + ';';
+}
+function edgeStyleStr(e) {
+  const st = e.style, o = [];
+  if (st.route === 'orthogonal') o.push('edgeStyle=orthogonalEdgeStyle', 'rounded=' + (st.rounded ? 1 : 0), 'orthogonalLoop=1', 'jettySize=auto');
+  else if (st.route === 'curved') o.push('edgeStyle=orthogonalEdgeStyle', 'curved=1', 'rounded=0');
+  else o.push('rounded=0');
+  o.push('html=1', 'krokiRoute=' + st.route);
+  const ea = ARROW_MX[st.end] || ARROW_MX.arrow, sa = ARROW_MX[st.start] || ARROW_MX.none;
+  o.push('endArrow=' + ea[0], 'endFill=' + ea[1], 'startArrow=' + sa[0], 'startFill=' + sa[1]);
+  o.push('strokeColor=' + st.stroke, 'strokeWidth=' + st.sw, 'fontSize=' + st.fontSize, 'fontColor=' + st.fontColor, 'labelBackgroundColor=default');
+  if (st.dash !== 'solid') o.push('dashed=1', st.dash === 'dotted' ? 'dashPattern=1 3' : 'dashPattern=8 6');
+  if (st.opacity < 100) o.push('opacity=' + st.opacity);
+  if (e.s.id && e.s.port) { const f = PORTS[e.s.port]; o.push(`exitX=${f[0]}`, `exitY=${f[1]}`, 'exitDx=0', 'exitDy=0'); }
+  if (e.t.id && e.t.port) { const f = PORTS[e.t.port]; o.push(`entryX=${f[0]}`, `entryY=${f[1]}`, 'entryDx=0', 'entryDy=0'); }
+  return o.join(';') + ';';
+}
+function modelXML(p) {
+  let c = '';
+  for (const n of p.nodes) c += `<mxCell id="${xa(n.id)}" value="${xa(htmlv(n.text))}" style="${xa(nodeStyleStr(n))}" vertex="1" parent="1"><mxGeometry x="${r2(n.x)}" y="${r2(n.y)}" width="${r2(n.w)}" height="${r2(n.h)}" as="geometry"/></mxCell>`;
+  for (const e of p.edges) {
+    const pt = (end, as) => e[end].id ? '' : `<mxPoint x="${r2(e[end].x)}" y="${r2(e[end].y)}" as="${as}"/>`;
+    c += `<mxCell id="${xa(e.id)}" value="${xa(htmlv(e.text))}" style="${xa(edgeStyleStr(e))}" edge="1" parent="1"${e.s.id ? ` source="${xa(e.s.id)}"` : ''}${e.t.id ? ` target="${xa(e.t.id)}"` : ''}><mxGeometry relative="1" as="geometry">${pt('s', 'sourcePoint')}${pt('t', 'targetPoint')}</mxGeometry></mxCell>`;
+  }
+  return `<mxGraphModel dx="0" dy="0" grid="${p.grid === false ? 0 : 1}" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" background="${xa(p.bg || '#ffffff')}" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${c}</root></mxGraphModel>`;
+}
+const mxfileXML = pages => `<mxfile host="Kroki" agent="Kroki" modified="${new Date().toISOString()}" version="24.7.17">${pages.map(p => `<diagram id="${xa(p.id)}" name="${xa(p.name)}">${modelXML(p)}</diagram>`).join('')}</mxfile>`;
+
+// ---------- import ----------
+function parseStyle(s) {
+  const o = {}; let first = null;
+  for (const part of String(s || '').split(';')) {
+    if (!part) continue;
+    const i = part.indexOf('=');
+    if (i < 0) { if (first === null) first = part; o[part] = '1'; } else o[part.slice(0, i)] = part.slice(i + 1);
+  }
+  o._first = first; return o;
+}
+function normColor(v, dflt) {
+  if (v == null || v === '' || v === 'default' || v === 'inherit') return dflt;
+  if (v === 'none') return 'none';
+  const m = /^light-dark\(([^,]+),/.exec(v); if (m) v = m[1].trim();
+  mc.fillStyle = '#123457'; mc.fillStyle = v;
+  const r = mc.fillStyle;
+  if (r === '#123457' && v.toLowerCase() !== '#123457') return dflt;
+  return /^#[0-9a-f]{6}$/i.test(r) ? r : 'none';
+}
+function htmlToText(h) {
+  if (!/[<&]/.test(h)) return h;
+  const d = new DOMParser().parseFromString('<body>' + h + '</body>', 'text/html');
+  let out = '';
+  const walk = el => {
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) out += c.nodeValue;
+      else if (c.nodeType === 1) {
+        if (c.tagName === 'BR') { out += '\n'; continue; }
+        const block = /^(DIV|P|LI|H[1-6]|TR|UL|OL|TABLE)$/.test(c.tagName);
+        if (block && out && !out.endsWith('\n')) out += '\n';
+        walk(c);
+        if (block && out && !out.endsWith('\n')) out += '\n';
+      }
+    }
+  };
+  walk(d.body);
+  return out.replace(/ /g, ' ').replace(/\n+$/, '');
+}
+function detectType(o) {
+  if (o.kroki && SH[o.kroki]) return o.kroki;
+  const sh = o.shape || o._first || '';
+  if (o._first === 'text' || sh === 'text') return (+o.fontSize >= 18) ? 'heading' : 'text';
+  if (sh === 'swimlane' || o._first === 'swimlane') return 'container';
+  if (/cloud/.test(sh)) return 'cloud';
+  if (sh === 'ellipse' || o.ellipse) return o.aspect === 'fixed' ? 'circle' : 'ellipse';
+  if (sh === 'rhombus' || o.rhombus || /flowchart\.decision/.test(sh)) return 'diamond';
+  if (sh === 'triangle' || o.triangle) return 'triangle';
+  if (/cylinder|flowchart\.database|datastore/.test(sh)) return 'cylinder';
+  if (/document/.test(sh)) return 'document';
+  if (/hexagon/.test(sh)) return 'hexagon';
+  if (/parallelogram|flowchart\.data/.test(sh)) return 'parallelogram';
+  if (/trapezoid/.test(sh)) return 'trapezoid';
+  if (sh === 'note' || /note/.test(sh)) return 'note';
+  if (sh === 'process' || /predefined/.test(sh)) return 'predefined';
+  if (sh === 'step') return 'step';
+  if (/umlActor|actor/.test(sh)) return 'actor';
+  if (/manualInput/.test(sh)) return 'manualInput';
+  if (sh === 'delay' || /flowchart\.delay/.test(sh)) return 'delay';
+  if (/singleArrow/.test(sh)) return 'blockArrow';
+  if (/terminator/.test(sh)) return 'terminator';
+  if (/offPage/.test(sh)) return 'offpage';
+  if (sh === 'image' || o._first === 'image') return 'image';
+  if (o.rounded === '1' && +o.arcSize >= 45 && o.absoluteArcSize !== '1') return 'terminator';
+  return o.rounded === '1' ? 'rounded' : 'rect';
+}
+const portFrom = (x, y) => { if (x == null || y == null) return null; for (const k in PORTS) if (Math.abs(PORTS[k][0] - x) < .02 && Math.abs(PORTS[k][1] - y) < .02) return k; return null; };
+const ARROW_IN = (a, fill, dflt) => {
+  if (a == null) return dflt;
+  if (a === 'none') return 'none';
+  const open = fill === '0';
+  if (/diamond/.test(a)) return open ? 'diamondOpen' : 'diamond';
+  if (/oval|circle/.test(a)) return open ? 'circleOpen' : 'circle';
+  if (/^open|async|dash|cross|ER/.test(a)) return 'open';
+  return open ? 'open' : 'arrow';
+};
+function modelToPage(model, name) {
+  const page = mkPage(name || 'Sayfa');
+  const bg = normColor(model.getAttribute('background'), '#ffffff'); page.bg = bg === 'none' ? '#ffffff' : bg;
+  page.grid = model.getAttribute('grid') !== '0';
+  const root = model.getElementsByTagName('root')[0]; if (!root) return page;
+  const cells = [];
+  for (const el of root.children) {
+    let cell = el, id = el.getAttribute('id'), label = el.getAttribute('value');
+    if (el.tagName !== 'mxCell') { cell = el.getElementsByTagName('mxCell')[0]; if (!cell) continue; label = el.getAttribute('label'); }
+    cells.push({ id, cell, label: label || '', parent: cell.getAttribute('parent'), vertex: cell.getAttribute('vertex') === '1', edge: cell.getAttribute('edge') === '1', st: parseStyle(cell.getAttribute('style')), geo: [...cell.children].find(c => c.tagName === 'mxGeometry') });
+  }
+  const byId = new Map(cells.map(c => [c.id, c])), absC = new Map(), idMap = new Map(), edgeLabels = new Map();
+  const abs = c => {
+    if (absC.has(c.id)) return absC.get(c.id);
+    let x = +(c.geo && c.geo.getAttribute('x')) || 0, y = +(c.geo && c.geo.getAttribute('y')) || 0;
+    const par = byId.get(c.parent);
+    if (par && par.vertex && par !== c) { const pa = abs(par); x += pa.x; y += pa.y; }
+    const r = { x, y }; absC.set(c.id, r); return r;
+  };
+  const txt = c => (c.st.html === '1' ? htmlToText(c.label) : c.label);
+  for (const c of cells) {
+    if (!c.vertex) continue;
+    const par = byId.get(c.parent);
+    if (par && par.edge) { const t = txt(c); if (t) edgeLabels.set(par.id, (edgeLabels.get(par.id) ? edgeLabels.get(par.id) + '\n' : '') + t); continue; }
+    if (c.st._first === 'group' || c.st.group === '1') continue;
+    const o = c.st, type = detectType(o), d = sdef(type), a = abs(c);
+    const w = +(c.geo && c.geo.getAttribute('width')) || d.w, h = +(c.geo && c.geo.getAttribute('height')) || d.h;
+    const st = Object.assign({}, BASE, d.style);
+    const textish = type === 'text' || type === 'heading';
+    if (!d.icon && type !== 'image') {
+      st.fill = normColor(o.fillColor, textish ? 'none' : (o.kroki ? st.fill : '#ffffff'));
+      st.stroke = normColor(o.strokeColor, textish ? 'none' : (o.kroki ? st.stroke : '#000000'));
+      if (type === 'container' && o.swimlaneFillColor && o.fillColor == null) st.fill = normColor(o.swimlaneFillColor, st.fill);
+    } else if (d.icon && o.kroki) {
+      const m = /^data:image\/svg\+xml,(.+)$/.exec(o.image || '');
+      if (m) { try { const s = decodeURIComponent(escape(atob(m[1]))); const f = /fill="(#[0-9a-fA-F]{6}|none)"/.exec(s), k = /stroke="(#[0-9a-fA-F]{6})"/.exec(s); if (f) st.fill = f[1]; if (k) st.stroke = k[1]; } catch (e) { } }
+    }
+    st.sw = o.strokeWidth != null ? +o.strokeWidth || 1 : (o.kroki ? st.sw : 1);
+    st.dash = o.dashed === '1' ? (/^1 [2-9]/.test(o.dashPattern || '') ? 'dotted' : 'dashed') : 'solid';
+    if (o.fontSize != null) st.fontSize = +o.fontSize || 12; else if (!o.kroki) st.fontSize = 12;
+    st.fontColor = normColor(o.fontColor, o.kroki ? st.fontColor : '#000000'); if (st.fontColor === 'none') st.fontColor = '#000000';
+    if (o.fontFamily && FAM[o.fontFamily]) st.fontFamily = o.fontFamily;
+    if (o.fontStyle != null) { const fs = +o.fontStyle || 0; st.bold = !!(fs & 1); st.italic = !!(fs & 2); st.underline = !!(fs & 4); }
+    else if (type === 'container' && !o.kroki) st.bold = true;
+    const below = o.verticalLabelPosition === 'bottom';
+    if (!below) { if (/^(left|center|right)$/.test(o.align)) st.align = o.align; if (/^(top|middle|bottom)$/.test(o.verticalAlign)) st.valign = o.verticalAlign; }
+    if (below && !d.icon && d.label !== 'below') st.lb = true;
+    if (o.krokiLb === '1') st.lb = true;
+    if (o.opacity != null) st.opacity = clamp(+o.opacity, 0, 100);
+    st.shadow = o.shadow === '1';
+    if (d.rad || type === 'boundary') st.radius = o.rounded === '1' ? (o.absoluteArcSize === '1' ? (+o.arcSize || 20) / 2 : Math.round(Math.min(w, h) * (+o.arcSize || 15) / 100)) : 0;
+    if (type === 'image') {
+      const im = Object.keys(o).includes('image') ? o.image : '';
+      const m = /^data:(image\/[\w+.-]+),(.*)$/.exec(im || '');
+      st.image = m ? (m[2].startsWith('base64,') ? `data:${m[1]};${m[2]}` : `data:${m[1]};base64,${m[2]}`) : (/^data:image\//.test(im || '') ? im : '');
+      if (!st.image) { st.fill = '#f5f5f5'; st.stroke = '#9aa4b1'; }
+    }
+    const n = { id: nid('n'), type, x: r2(a.x), y: r2(a.y), w: r2(w), h: r2(h), text: txt(c), style: st };
+    if (!st.image && type === 'image') { n.type = 'rect'; st.dash = 'dashed'; st.valign = 'middle'; }
+    idMap.set(c.id, n.id); page.nodes.push(n);
+  }
+  for (const c of cells) {
+    if (!c.edge) continue;
+    const o = c.st, pts = c.geo ? [...c.geo.getElementsByTagName('mxPoint')] : [];
+    const ptOf = as => { const q = pts.find(p => p.getAttribute('as') === as); return q ? { x: +q.getAttribute('x') || 0, y: +q.getAttribute('y') || 0 } : null; };
+    const endFor = (attr, as, px, py) => {
+      const ref = c.cell.getAttribute(attr);
+      if (ref && idMap.has(ref)) return { id: idMap.get(ref), port: portFrom(o[px] != null ? +o[px] : null, o[py] != null ? +o[py] : null) };
+      if (ref && byId.has(ref)) { const rc = byId.get(ref), a = abs(rc), w = +(rc.geo && rc.geo.getAttribute('width')) || 0, h = +(rc.geo && rc.geo.getAttribute('height')) || 0; return { x: a.x + w / 2, y: a.y + h / 2 }; }
+      return ptOf(as) || { x: 0, y: 0 };
+    };
+    const s = endFor('source', 'sourcePoint', 'exitX', 'exitY'), t = endFor('target', 'targetPoint', 'entryX', 'entryY');
+    const st = Object.assign({}, EBASE);
+    st.route = o.krokiRoute || (o.curved === '1' ? 'curved' : o.edgeStyle && o.edgeStyle !== 'none' ? 'orthogonal' : 'straight');
+    st.stroke = normColor(o.strokeColor, o.kroki || o.krokiRoute ? st.stroke : '#000000'); if (st.stroke === 'none') st.stroke = '#000000';
+    st.sw = o.strokeWidth != null ? +o.strokeWidth || 1 : (o.krokiRoute ? st.sw : 1);
+    st.dash = o.dashed === '1' ? (/^1 [2-9]/.test(o.dashPattern || '') ? 'dotted' : 'dashed') : 'solid';
+    st.end = ARROW_IN(o.endArrow, o.endFill, 'arrow'); st.start = ARROW_IN(o.startArrow, o.startFill, 'none');
+    st.rounded = o.rounded === '1';
+    st.fontSize = o.fontSize != null ? +o.fontSize || 11 : (o.krokiRoute ? st.fontSize : 11);
+    st.fontColor = normColor(o.fontColor, o.krokiRoute ? st.fontColor : '#000000'); if (st.fontColor === 'none') st.fontColor = '#000000';
+    if (o.opacity != null) st.opacity = clamp(+o.opacity, 0, 100);
+    const text = [txt(c), edgeLabels.get(c.id)].filter(Boolean).join('\n');
+    page.edges.push({ id: nid('e'), s, t, text, style: st });
+  }
+  return page;
+}
+async function inflateDiagram(b64) {
+  const bin = Uint8Array.from(atob(b64.replace(/\s+/g, '')), ch => ch.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const t = await new Response(stream).text();
+  try { return decodeURIComponent(t); } catch (e) { return t; }
+}
+async function parseDrawio(text) {
+  text = String(text).replace(/^﻿/, '').trim();
+  if (/^%3C/i.test(text)) text = decodeURIComponent(text);
+  if (text[0] === '{') {
+    const j = JSON.parse(text);
+    if (Array.isArray(j.pages)) return j.pages;
+    throw new Error('Tanınmayan JSON');
+  }
+  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg/i.test(text)) {
+    const sd = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const c = sd.documentElement.getAttribute('content');
+    if (!c) throw new Error('Bu SVG içinde düzenlenebilir diyagram verisi yok');
+    text = /^%3C/i.test(c) ? decodeURIComponent(c) : c;
+  }
+  const x = new DOMParser().parseFromString(text, 'text/xml');
+  if (x.getElementsByTagName('parsererror').length) throw new Error('Dosya okunamadı (geçersiz XML)');
+  const rootEl = x.documentElement;
+  if (rootEl.nodeName === 'mxGraphModel') return [modelToPage(rootEl, 'Sayfa 1')];
+  if (rootEl.nodeName !== 'mxfile') throw new Error('draw.io dosyası değil');
+  const pages = [];
+  let i = 0;
+  for (const d of rootEl.getElementsByTagName('diagram')) {
+    i++;
+    let m = d.getElementsByTagName('mxGraphModel')[0];
+    if (!m) {
+      const raw = d.textContent.trim();
+      if (!raw) { pages.push(mkPage(d.getAttribute('name') || 'Sayfa ' + i)); continue; }
+      const inner = await inflateDiagram(raw);
+      m = new DOMParser().parseFromString(inner, 'text/xml').documentElement;
+    }
+    pages.push(modelToPage(m, d.getAttribute('name') || 'Sayfa ' + i));
+  }
+  if (!pages.length) throw new Error('Dosyada sayfa yok');
+  return pages;
+}
+
+// ---------- PNG ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngAddText(bytes, key, val) {
+  const enc = new TextEncoder(), data = enc.encode(key + '\0' + val), type = enc.encode('tEXt');
+  const chunk = new Uint8Array(12 + data.length), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, data.length); chunk.set(type, 4); chunk.set(data, 8);
+  const ci = new Uint8Array(4 + data.length); ci.set(type, 0); ci.set(data, 4);
+  dv.setUint32(8 + data.length, crc32(ci));
+  const iend = bytes.length - 12, out = new Uint8Array(bytes.length + chunk.length);
+  out.set(bytes.subarray(0, iend), 0); out.set(chunk, iend); out.set(bytes.subarray(iend), iend + chunk.length);
+  return out;
+}
+function pngText(bytes, key = 'mxfile') {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), dec = new TextDecoder('latin1');
+  let i = 8;
+  while (i + 8 <= bytes.length) {
+    const len = dv.getUint32(i), type = dec.decode(bytes.subarray(i + 4, i + 8));
+    if (type === 'tEXt') {
+      const d = bytes.subarray(i + 8, i + 8 + len), z = d.indexOf(0);
+      if (dec.decode(d.subarray(0, z)) === key) { const v = dec.decode(d.subarray(z + 1)); try { return decodeURIComponent(v); } catch (e) { return v; } }
+    }
+    if (type === 'IEND') break;
+    i += 12 + len;
+  }
+  return null;
+}
+async function renderPNG(p, ids, scale, transparent) {
+  let s = pageSVG(p, null, ids);
+  if (transparent) s = s.replace(/<rect x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" fill="[^"]*"\/>/, '');
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  await img.decode();
+  const sc = Math.min(scale, 16000 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.ceil(img.width * sc); c.height = Math.ceil(img.height * sc);
+  const g = c.getContext('2d'); g.scale(sc, sc); g.drawImage(img, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+const safeName = s => (String(s || 'diyagram').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim() || 'diyagram').slice(0, 120);
+
+// ===================== ui: library, panel, menus, pages, modals =====================
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const kb = s => MAC ? s.replace(/Ctrl\+/g, '⌘').replace(/Shift\+/g, '⇧').replace(/Alt\+/g, '⌥') : s;
+const IC = {
+  check: '<path d="M5 12.5 10 17 19 7"/>',
+  left: '<path d="M4 3v18"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="8" height="4" rx="1"/>',
+  hcenter: '<path d="M12 3v18"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="7" y="14" width="10" height="4" rx="1"/>',
+  right: '<path d="M20 3v18"/><rect x="5" y="6" width="12" height="4" rx="1"/><rect x="9" y="14" width="8" height="4" rx="1"/>',
+  top: '<path d="M3 4h18"/><rect x="6" y="7" width="4" height="12" rx="1"/><rect x="14" y="7" width="4" height="8" rx="1"/>',
+  vcenter: '<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="7" width="4" height="10" rx="1"/>',
+  bottom: '<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="9" width="4" height="8" rx="1"/>',
+  dh: '<path d="M4 3v18M20 3v18"/><rect x="9" y="7" width="6" height="10" rx="1"/>',
+  dv: '<path d="M3 4h18M3 20h18"/><rect x="7" y="9" width="10" height="6" rx="1"/>',
+  tl: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>', tc: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>', tr: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+  vt: '<path d="M4 4h16"/><path d="M8 9h8M8 13h8"/>', vm: '<path d="M8 10h8M8 14h8"/><path d="M4 4h16M4 20h16" opacity=".35"/>', vb: '<path d="M4 20h16"/><path d="M8 11h8M8 15h8"/>'
+};
+const ico = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+
+// ---------- toasts ----------
+function toast(msg, ms = 2800) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('#toasts').append(t); setTimeout(() => t.classList.add('out'), ms); setTimeout(() => t.remove(), ms + 400);
+}
+
+// ---------- modals ----------
+let modalDone = null;
+function showModal(html, cls, onClose) {
+  const m = $('#modal'), d = $('.dlg', m);
+  d.className = 'dlg ' + (cls || ''); d.innerHTML = html; m.hidden = false; modalDone = onClose || null;
+  setTimeout(() => { const f = $('[autofocus]', d) || $('input,textarea,select', d) || $('button.acc', d); if (f) f.focus(); }, 30);
+  return d;
+}
+function closeModal(v) { const m = $('#modal'); if (m.hidden) return; m.hidden = true; const cb = modalDone; modalDone = null; if (cb) cb(v); }
+const modalOpen = () => !$('#modal').hidden;
+$('#modal').addEventListener('pointerdown', ev => { if (ev.target.id === 'modal') closeModal(); });
+$('#modal').addEventListener('click', ev => { if (ev.target.closest('[data-close]')) closeModal(); });
+function askConfirm(title, msg, ok, danger) {
+  return new Promise(res => {
+    const d = showModal(`<h2>${esc(title)}</h2><p class="sub">${esc(msg)}</p><div class="act"><button class="btn ghost" data-close>Vazgeç</button><button class="btn ${danger ? 'danger' : 'acc'}" id="cfOk" autofocus>${esc(ok)}</button></div>`, 'sm', v => res(v === true));
+    $('#cfOk', d).onclick = () => closeModal(true);
+  });
+}
+async function copyText(str, okMsg) {
+  try { await navigator.clipboard.writeText(str); toast(okMsg || 'Panoya kopyalandı'); return; } catch (e) { }
+  const t = document.createElement('textarea'); t.value = str; t.style.cssText = 'position:fixed;opacity:0;left:-9999px'; document.body.append(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+  t.remove();
+  if (ok) { toast(okMsg || 'Panoya kopyalandı'); return; }
+  const d = showModal(`<h2>Kopyalamak için seçin</h2><p class="sub">Bu görünüm panoya doğrudan yazamıyor. Metin seçili; Ctrl+C ile kopyalayın.</p><textarea class="code" readonly rows="8"></textarea><div class="act"><button class="btn acc" data-close>Tamam</button></div>`);
+  const a = $('textarea', d); a.value = str; setTimeout(() => { a.focus(); a.select(); }, 40);
+}
+
+// ---------- menus ----------
+const menuEl = $('#menu');
+function closeMenus() { menuEl.hidden = true; $$('.mbtn.on').forEach(b => b.classList.remove('on')); }
+function showMenu(items, x, y, btn) {
+  menuEl.innerHTML = items.map(it => it === '-' ? '<hr>' : `<button class="mi" data-cmd="${it.c}"${it.dis ? ' disabled' : ''}><span class="ck">${it.on ? ico('check', 15) : ''}</span><span class="lb">${esc(it.l)}</span>${it.k ? `<kbd>${esc(kb(it.k))}</kbd>` : ''}</button>`).join('');
+  menuEl.hidden = false;
+  const r = menuEl.getBoundingClientRect();
+  menuEl.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  menuEl.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  if (btn) btn.classList.add('on');
+}
+menuEl.addEventListener('click', ev => { const b = ev.target.closest('[data-cmd]'); if (!b || b.disabled) return; closeMenus(); cmd(b.dataset.cmd, b); });
+document.addEventListener('pointerdown', ev => { if (!menuEl.hidden && !ev.target.closest('#menu') && !ev.target.closest('.mbtn')) closeMenus(); });
+function menuItems(name) {
+  const has = sel.size > 0;
+  if (name === 'file') return [
+    { l: 'Yeni diyagram', c: 'new' }, { l: 'Aç…', c: 'open', k: 'Ctrl+O' }, '-',
+    { l: DT.fs ? 'Kaydet' : STANDALONE ? 'Kaydet (.drawio indir)' : 'Kaydet (indir)', c: 'save', k: 'Ctrl+S' }, ...(DT.fs ? [{ l: 'Farklı kaydet…', c: 'saveas', k: 'Ctrl+Shift+S' }] : []), '-',
+    { l: 'Dışa aktar…', c: 'export' }, { l: 'Sayfayı draw.io için kopyala', c: 'xmlcopy' },
+    ...(DT.canInstall ? ['-', { l: 'Masaüstü uygulaması olarak kur', c: 'install' }] : [])];
+  if (name === 'edit') return [
+    { l: 'Geri al', c: 'undo', k: 'Ctrl+Z', dis: !undoS.length }, { l: 'Yinele', c: 'redo', k: 'Ctrl+Y', dis: !redoS.length }, '-',
+    { l: 'Kes', c: 'cut', k: 'Ctrl+X', dis: !has }, { l: 'Kopyala', c: 'copy', k: 'Ctrl+C', dis: !has }, { l: 'Yapıştır', c: 'paste', k: 'Ctrl+V', dis: !clipXML },
+    { l: 'Çoğalt', c: 'dup', k: 'Ctrl+D', dis: !has }, { l: 'Sil', c: 'del', k: 'Delete', dis: !has }, '-',
+    { l: 'Tümünü seç', c: 'selall', k: 'Ctrl+A' }, { l: 'Stili kopyala', c: 'copystyle', dis: !has }, { l: 'Stili yapıştır', c: 'pastestyle', dis: !has || !styleClip }, '-',
+    { l: 'Öne getir', c: 'front', k: 'Ctrl+Shift+F', dis: !has }, { l: 'Arkaya gönder', c: 'back', k: 'Ctrl+Shift+B', dis: !has }];
+  if (name === 'view') return [
+    { l: 'Yakınlaştır', c: 'zin', k: 'Ctrl+=' }, { l: 'Uzaklaştır', c: 'zout', k: 'Ctrl+-' }, { l: 'Gerçek boyut', c: 'z100', k: 'Ctrl+0' }, { l: 'Sayfaya sığdır', c: 'fit', k: 'Ctrl+Shift+H' }, '-',
+    { l: 'Izgara', c: 'grid', on: cur().grid !== false }, { l: 'Izgaraya yapış', c: 'snap', on: settings.snap }, { l: 'Hizalama kılavuzları', c: 'guides', on: settings.guides }, '-',
+    { l: 'Klavye kısayolları', c: 'help', k: '?' }];
+  return [];
+}
+$$('.mbtn').forEach(b => b.addEventListener('click', () => {
+  if (b.classList.contains('on')) { closeMenus(); return; }
+  closeMenus(); const r = b.getBoundingClientRect(); showMenu(menuItems(b.dataset.menu), r.left, r.bottom + 4, b);
+}));
+svg.addEventListener('contextmenu', ev => {
+  ev.preventDefault(); if (editing) commitEdit();
+  const t = ev.target, el = t.closest('.nd,.ed');
+  if (el && !sel.has(el.dataset.id)) { sel = new Set([el.dataset.id]); req('ovl', 'panel'); }
+  if (!el && !t.closest('[data-h],[data-eh],[data-q]')) { sel.clear(); req('ovl', 'panel'); }
+  const has = sel.size > 0;
+  const items = has ? [
+    { l: 'Metni düzenle', c: 'edit', k: 'F2', dis: sel.size !== 1 }, '-', { l: 'Kes', c: 'cut', k: 'Ctrl+X' }, { l: 'Kopyala', c: 'copy', k: 'Ctrl+C' }, { l: 'Çoğalt', c: 'dup', k: 'Ctrl+D' }, { l: 'Sil', c: 'del', k: 'Delete' }, '-',
+    { l: 'Öne getir', c: 'front' }, { l: 'Arkaya gönder', c: 'back' }, '-', { l: 'Stili kopyala', c: 'copystyle' }, { l: 'Stili yapıştır', c: 'pastestyle', dis: !styleClip }]
+    : [{ l: 'Yapıştır', c: 'paste', k: 'Ctrl+V', dis: !clipXML }, { l: 'Tümünü seç', c: 'selall', k: 'Ctrl+A' }, '-', { l: 'Sayfaya sığdır', c: 'fit' }, { l: 'Izgara', c: 'grid', on: cur().grid !== false }];
+  showMenu(items, ev.clientX, ev.clientY);
+});
+
+// ---------- commands ----------
+let pageMenuIdx = 0;
+function cmd(c, btn) {
+  if (c.startsWith('pg-')) return pageCmd(c);
+  switch (c) {
+    case 'undo': return undo(); case 'redo': return redo();
+    case 'del': return deleteSel(); case 'dup': return duplicate();
+    case 'front': return reorder(true); case 'back': return reorder(false);
+    case 'selall': return selectAll(); case 'edit': return sel.size === 1 && startEdit([...sel][0]);
+    case 'copy': { const x = copySel(false); if (x) copyText(x, 'Kopyalandı'); return; }
+    case 'cut': { const x = copySel(true); if (x) copyText(x, 'Kesildi'); return; }
+    case 'paste': return pasteText(clipXML);
+    case 'copystyle': return copyStyle(); case 'pastestyle': return pasteStyle();
+    case 'zin': return zoomBy(1.2); case 'zout': return zoomBy(1 / 1.2); case 'z100': return zoomTo(1); case 'fit': return fit();
+    case 'grid': pushUndo(); cur().grid = cur().grid === false; req('view', 'panel'); return;
+    case 'snap': settings.snap = !settings.snap; saveSettings(); req('panel'); return;
+    case 'guides': settings.guides = !settings.guides; saveSettings(); req('panel'); return;
+    case 'addpage': return addPage();
+    case 'new': return newDoc();
+    case 'open': return openCmd();
+    case 'save': return saveCmd(false);
+    case 'saveas': return saveCmd(true);
+    case 'export': return exportDialog();
+    case 'xmlcopy': return copyText(modelXML(cur()), 'Kopyalandı — draw.io tuvaline Ctrl+V ile yapıştırın');
+    case 'ai': return aiDialog();
+    case 'install': return installApp();
+    case 'help': return helpDialog();
+    case 'libtoggle': document.body.classList.toggle('show-lib'); document.body.classList.remove('show-panel'); return;
+    case 'paneltoggle': document.body.classList.toggle('show-panel'); document.body.classList.remove('show-lib'); return;
+  }
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-cmd]');
+  if (!b || b.closest('#menu') || b.closest('#panel')) return;
+  cmd(b.dataset.cmd, b);
+});
+document.addEventListener('keydown', ev => { if (ev.key === '?' && !isField() && !modalOpen()) { ev.preventDefault(); helpDialog(); } });
+
+// ---------- library ----------
+function preview(d) {
+  if (d.textOnly) return `<svg viewBox="0 0 40 30" aria-hidden="true"><text x="20" y="20" text-anchor="middle" font-size="${d.type === 'heading' ? 19 : 14}" font-weight="${d.type === 'heading' ? 700 : 400}" fill="currentColor" font-family="Helvetica, Arial, sans-serif">Aa</text></svg>`;
+  const w = d.w, h = d.h, m = Math.max(w, h), p = m * .06 + 1;
+  const st = Object.assign({}, BASE, d.style);
+  st.sw = d.icon ? 1.5 : m / 30;
+  if (st.fill === '#ffffff') st.fill = 'none';
+  if (st.stroke === '#101418' || st.stroke === '#5b6573') st.stroke = 'currentColor';
+  if (d.icon) st.fill = 'none';
+  return `<svg viewBox="${r2(-p)} ${r2(-p)} ${r2(w + 2 * p)} ${r2(h + 2 * p)}" aria-hidden="true">${d.draw(w, h, st)}</svg>`;
+}
+function renderLib(q) {
+  const ql = trLower(q || '').trim();
+  const html = CATS.map(c => {
+    const items = c.list.map(t => SH[t]).filter(d => !d.hidden && (!ql || trLower(d.name + ' ' + d.k).includes(ql)));
+    if (!items.length) return '';
+    return `<details open><summary>${esc(c.name)}</summary><div class="tiles">${items.map(d => `<button class="li" data-type="${d.type}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${preview(d)}</button>`).join('')}</div></details>`;
+  }).join('');
+  $('#libList').innerHTML = html || '<p class="none">Eşleşen şekil yok</p>';
+}
+$('#libq').addEventListener('input', ev => renderLib(ev.target.value));
+function addShapeAt(type, p, center) {
+  const d = sdef(type), n = mkNode(type, snapv(p.x - d.w / 2), snapv(p.y - d.h / 2));
+  if (center) while (cur().nodes.some(o => Math.abs(o.x - n.x) < 4 && Math.abs(o.y - n.y) < 4)) { n.x += 20; n.y += 20; }
+  pushUndo();
+  if (d.container) cur().nodes.unshift(n); else cur().nodes.push(n);
+  sel = new Set([n.id]); req('scene', 'ovl', 'panel');
+  document.body.classList.remove('show-lib');
+}
+$('#libList').addEventListener('pointerdown', ev => {
+  const b = ev.target.closest('.li'); if (!b || ev.button !== 0) return;
+  ev.preventDefault();
+  const type = b.dataset.type, sx = ev.clientX, sy = ev.clientY;
+  let ghost = null, moved = false;
+  const mv = e => {
+    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) > 5) { moved = true; ghost = document.createElement('div'); ghost.className = 'dragghost'; ghost.innerHTML = preview(SH[type]); document.body.append(ghost); }
+    if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY); ghost.classList.toggle('ok', !!(el && el.closest('#stage'))); }
+  };
+  const up = e => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    if (ghost) ghost.remove();
+    if (!moved) { const r = svg.getBoundingClientRect(); addShapeAt(type, { x: (r.width / 2 - vp.x) / vp.k, y: (r.height / 2 - vp.y) / vp.k }, true); return; }
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.closest('#stage') && !el.closest('.libbtn')) addShapeAt(type, toWorld(e));
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+
+// ---------- format panel ----------
+function applyPreset(n, i) {
+  const p = PRESETS[i]; if (!p) return;
+  const d = sdef(n.type), st = n.style, dark = p[0] === '#1f2933';
+  if (d.textOnly) { st.fontColor = p[1]; return; }
+  st.fill = p[0]; st.stroke = d.icon && dark ? '#ffffff' : p[1];
+  st.fontColor = d.icon || d.label === 'below' || st.lb ? '#101418' : p[2];
+}
+const ARROW_NAMES = { none: 'Yok', arrow: 'Ok', open: 'Açık ok', diamond: 'Elmas', diamondOpen: 'Boş elmas', circle: 'Daire', circleOpen: 'Boş daire' };
+const colorOrNone = (k, key, v, allowNone = true) => `<div class="cc">${allowNone ? `<input type="checkbox" class="tg" data-none="${key}" data-k="${k}" ${v !== 'none' ? 'checked' : ''} aria-label="${key} açık">` : ''}<input type="color" data-p="${key}" data-k="${k}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : '#ffffff'}" aria-label="${key} rengi"></div>`;
+const seg = (k, key, cur, opts) => `<div class="seg">${opts.map(([v, lab, title]) => `<button class="sb${String(cur) === String(v) ? ' on' : ''}" data-set="${key}" data-v="${v}" data-k="${k}"${title ? ` title="${esc(title)}" aria-label="${esc(title)}"` : ''}>${lab}</button>`).join('')}</div>`;
+const row = (label, ctl) => `<div class="row"><label>${label}</label><div class="ctl">${ctl}</div></div>`;
+const num = (k, key, v, min, max, step = 1, cls = '') => `<input type="number" class="num ${cls}" data-p="${key}" data-k="${k}" value="${r2(v)}" min="${min}" max="${max}" step="${step}">`;
+function renderPanel() {
+  const el = $('#panel'), ns = selNodes(), es = selEdges();
+  el.innerHTML = ns.length ? nodePanel(ns, es) : es.length ? edgePanel(es) : pagePanel();
+  const n = sel.size; $('#selinfo').textContent = n ? `${n} öğe seçili` : '';
+}
+function nodePanel(ns) {
+  const n = ns[0], st = n.style, d = sdef(n.type), one = ns.length === 1, below = d.label === 'below' || st.lb;
+  const title = one ? d.name : `${ns.length} şekil`;
+  let h = `<div class="ph"><h2>${esc(title)}</h2></div>`;
+  h += `<section><h3>Stil</h3><div class="presets">${PRESETS.map((p, i) => `<button class="pre" data-preset="${i}" title="${p[3]}" aria-label="${p[3]} stil" style="background:${p[0]};border-color:${p[1]}"><i style="background:${p[1]}"></i></button>`).join('')}</div>`;
+  if (!d.textOnly) {
+    h += row('Dolgu', colorOrNone('node', 'fill', st.fill));
+    h += row('Çizgi', colorOrNone('node', 'stroke', st.stroke) + num('node', 'sw', st.sw, 0, 20, .5));
+    if (!d.icon) h += row('Desen', seg('node', 'dash', st.dash, [['solid', 'Düz'], ['dashed', 'Kesik'], ['dotted', 'Nokta']]));
+    if (d.rad) h += row('Köşe', num('node', 'radius', st.radius, 0, 200, 1, 'wide'));
+    h += row('Gölge', `<input type="checkbox" class="tg" data-p="shadow" data-k="node" ${st.shadow ? 'checked' : ''} aria-label="Gölge">`);
+  }
+  h += row('Saydamlık', `<input type="range" data-p="opacity" data-k="node" min="10" max="100" value="${st.opacity}" aria-label="Saydamlık">`);
+  h += `</section><section><h3>Metin</h3>`;
+  h += `<div class="row2"><select data-p="fontFamily" data-k="node" aria-label="Yazı tipi">${Object.keys(FAM).map(f => `<option${f === st.fontFamily ? ' selected' : ''}>${f}</option>`).join('')}</select>${num('node', 'fontSize', st.fontSize, 6, 120, 1)}</div>`;
+  h += `<div class="row2">${seg('node', 'bold', st.bold, [[true, '<b>B</b>', 'Kalın']]).replace('class="seg"', 'class="seg tgl"')}${seg('node', 'italic', st.italic, [[true, '<i>I</i>', 'İtalik']]).replace('class="seg"', 'class="seg tgl"')}${seg('node', 'underline', st.underline, [[true, '<u>U</u>', 'Altı çizili']]).replace('class="seg"', 'class="seg tgl"')}<input type="color" data-p="fontColor" data-k="node" value="${/^#[0-9a-f]{6}$/i.test(st.fontColor) ? st.fontColor : '#101418'}" aria-label="Yazı rengi"></div>`;
+  if (!below) h += `<div class="row2">${seg('node', 'align', st.align, [['left', ico('tl', 16), 'Sola'], ['center', ico('tc', 16), 'Ortaya'], ['right', ico('tr', 16), 'Sağa']])}${seg('node', 'valign', st.valign, [['top', ico('vt', 16), 'Üste'], ['middle', ico('vm', 16), 'Ortaya'], ['bottom', ico('vb', 16), 'Alta']])}</div>`;
+  if (!d.icon && d.label !== 'below' && !d.textOnly) h += row('Etiket altta', `<input type="checkbox" class="tg" data-p="lb" data-k="node" ${st.lb ? 'checked' : ''} aria-label="Etiket altta">`);
+  h += `</section>`;
+  if (one) h += `<section><h3>Yerleşim</h3><div class="geo"><label>X${num('node', 'x', n.x, -1e6, 1e6)}</label><label>Y${num('node', 'y', n.y, -1e6, 1e6)}</label><label>G${num('node', 'w', n.w, 10, 1e5)}</label><label>Y${num('node', 'h', n.h, 10, 1e5)}</label></div></section>`;
+  else h += `<section><h3>Hizala</h3><div class="aligns">${[['left', 'left', 'Sola hizala'], ['center', 'hcenter', 'Yatay ortala'], ['right', 'right', 'Sağa hizala'], ['top', 'top', 'Üste hizala'], ['middle', 'vcenter', 'Dikey ortala'], ['bottom', 'bottom', 'Alta hizala'], ['dh', 'dh', 'Yatay dağıt'], ['dv', 'dv', 'Dikey dağıt']].map(([v, i, t]) => `<button class="ib" data-align="${v}" title="${t}" aria-label="${t}"${(v === 'dh' || v === 'dv') && ns.length < 3 ? ' disabled' : ''}>${ico(i)}</button>`).join('')}</div></section>`;
+  h += `<section class="acts"><button class="btn ghost" data-pc="front">Öne getir</button><button class="btn ghost" data-pc="back">Arkaya gönder</button><button class="btn ghost" data-pc="dup">Çoğalt</button><button class="btn ghost danger" data-pc="del">Sil</button></section>`;
+  return h;
+}
+function edgePanel(es) {
+  const e = es[0], st = e.style, one = es.length === 1;
+  let h = `<div class="ph"><h2>${one ? 'Bağlantı' : es.length + ' bağlantı'}</h2></div><section><h3>Çizgi</h3>`;
+  h += row('Renk', colorOrNone('edge', 'stroke', st.stroke, false) + num('edge', 'sw', st.sw, .5, 20, .5));
+  h += row('Desen', seg('edge', 'dash', st.dash, [['solid', 'Düz'], ['dashed', 'Kesik'], ['dotted', 'Nokta']]));
+  h += row('Rota', seg('edge', 'route', st.route, [['orthogonal', 'Dik'], ['straight', 'Düz'], ['curved', 'Eğri']]));
+  if (st.route === 'orthogonal') h += row('Yuvarlak köşe', `<input type="checkbox" class="tg" data-p="rounded" data-k="edge" ${st.rounded ? 'checked' : ''} aria-label="Yuvarlak köşe">`);
+  const sel2 = (key, v) => `<select data-p="${key}" data-k="edge">${Object.keys(ARROW_NAMES).map(a => `<option value="${a}"${a === v ? ' selected' : ''}>${ARROW_NAMES[a]}</option>`).join('')}</select>`;
+  h += row('Başlangıç', sel2('start', st.start)) + row('Bitiş', sel2('end', st.end));
+  h += row('Saydamlık', `<input type="range" data-p="opacity" data-k="edge" min="10" max="100" value="${st.opacity}" aria-label="Saydamlık">`);
+  h += `</section><section><h3>Etiket</h3>`;
+  if (one) h += `<div class="row2"><input type="text" class="txt" data-p="text" data-k="edge" value="${esc(e.text)}" placeholder="Etiket yok" aria-label="Etiket"></div>`;
+  h += row('Boyut', num('edge', 'fontSize', st.fontSize, 6, 72) + `<input type="color" data-p="fontColor" data-k="edge" value="${/^#[0-9a-f]{6}$/i.test(st.fontColor) ? st.fontColor : '#101418'}" aria-label="Etiket rengi">`);
+  h += `</section><section class="acts"><button class="btn ghost" data-pc="flip">Yönü çevir</button><button class="btn ghost" data-pc="unpin">Uçları serbest bırak</button><button class="btn ghost danger" data-pc="del">Sil</button></section>`;
+  return h;
+}
+function pagePanel() {
+  const p = cur();
+  let h = `<div class="ph"><h2>Sayfa</h2></div><section>`;
+  h += `<div class="row2"><input type="text" class="txt" data-p="name" data-k="page" value="${esc(p.name)}" aria-label="Sayfa adı"></div>`;
+  h += row('Arka plan', colorOrNone('page', 'bg', p.bg, false));
+  h += row('Izgara', `<input type="checkbox" class="tg" data-p="grid" data-k="page" ${p.grid !== false ? 'checked' : ''} aria-label="Izgara">`);
+  h += `</section><section><h3>Tuval</h3>`;
+  h += row('Izgaraya yapış', `<input type="checkbox" class="tg" data-p="snap" data-k="set" ${settings.snap ? 'checked' : ''} aria-label="Izgaraya yapış">`);
+  h += row('Kılavuzlar', `<input type="checkbox" class="tg" data-p="guides" data-k="set" ${settings.guides ? 'checked' : ''} aria-label="Hizalama kılavuzları">`);
+  h += row('Izgara boyutu', seg('set', 'gs', settings.gs, [[5, '5'], [10, '10'], [20, '20']]));
+  h += `</section><section><h3>Hızlı ipuçları</h3><ul class="tips">
+<li>Şeklin üzerine gelin, çıkan <b>sarı oku</b> başka şekle sürükleyin. Oka tek tıklamak, şekli kopyalayıp bağlar.</li>
+<li>Bir şekil seçiliyken yazmaya başlayın; etiket değişir. Çift tık boş alana metin ekler.</li>
+<li><kbd>Boşluk</kbd> + sürükle ya da tekerlek: kaydır. <kbd>${kb('Ctrl+')}</kbd>tekerlek: yakınlaştır.</li>
+<li>draw.io'dan kopyaladığınızı buraya <kbd>${kb('Ctrl+V')}</kbd> ile yapıştırabilirsiniz.</li></ul>
+<button class="btn ghost wide" data-pc="help">Tüm kısayollar</button></section>`;
+  return h;
+}
+function applyProp(k, key, val) {
+  if (k === 'set') { settings[key] = val; saveSettings(); req('view', 'scene'); return; }
+  if (k === 'page') { pushUndo('page:' + key); cur()[key] = val; if (key === 'name') req('pages'); req('scene', 'view'); return; }
+  const items = k === 'node' ? selNodes() : selEdges();
+  if (!items.length) return;
+  pushUndo(k + ':' + key + ':' + [...sel].join(','));
+  for (const it of items) {
+    if (['x', 'y', 'w', 'h'].includes(key)) it[key] = key === 'w' || key === 'h' ? Math.max(10, val) : val;
+    else if (key === 'text') it.text = val;
+    else it.style[key] = val;
+  }
+  req('scene', 'ovl');
+}
+const panel = $('#panel');
+function readVal(t) {
+  if (t.type === 'checkbox') return t.checked;
+  if (t.type === 'number' || t.type === 'range') { const v = parseFloat(t.value); return isFinite(v) ? v : null; }
+  return t.value;
+}
+panel.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.p) {
+    const v = readVal(t); if (v === null) return;
+    applyProp(t.dataset.k, t.dataset.p, v);
+    if (t.type === 'color') { const tg = $(`[data-none="${t.dataset.p}"][data-k="${t.dataset.k}"]`, panel); if (tg) tg.checked = true; }
+  }
+});
+panel.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.dataset.none) { const color = $(`input[type=color][data-p="${t.dataset.none}"][data-k="${t.dataset.k}"]`, panel); applyProp(t.dataset.k, t.dataset.none, t.checked ? color.value : 'none'); }
+  else if (t.dataset.p && (t.type === 'checkbox' || t.tagName === 'SELECT')) req('panel');
+  if (t.dataset.p === 'route' || t.dataset.p === 'lb') req('panel');
+});
+panel.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+panel.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.set) {
+    let v = b.dataset.v; if (v === 'true') v = !b.classList.contains('on'); else if (/^\d+$/.test(v)) v = +v;
+    applyProp(b.dataset.k, b.dataset.set, v); req('panel');
+  } else if (b.dataset.preset) {
+    const ns = selNodes(); if (!ns.length) return;
+    pushUndo();
+    for (const n of ns) applyPreset(n, +b.dataset.preset);
+    req('scene', 'panel');
+  } else if (b.dataset.align) {
+    const a = b.dataset.align; if (a === 'dh' || a === 'dv') distribute(a === 'dh' ? 'h' : 'v'); else align(a);
+  } else if (b.dataset.pc) {
+    const c = b.dataset.pc;
+    if (c === 'flip') { pushUndo(); for (const e of selEdges()) { const t = e.s; e.s = e.t; e.t = t; } req('scene', 'ovl'); }
+    else if (c === 'unpin') { pushUndo(); for (const e of selEdges()) { if (e.s.id) e.s.port = null; if (e.t.id) e.t.port = null; } req('scene', 'ovl'); }
+    else cmd(c);
+  }
+});
+
+// ---------- pages ----------
+function renderPages() {
+  $('#pages').innerHTML = doc.pages.map((p, i) => `<button class="pg${i === doc.cur ? ' on' : ''}" data-pg="${i}" title="Çift tıklayarak yeniden adlandırın">${esc(p.name)}</button>`).join('');
+}
+function switchPage(i) {
+  if (i === doc.cur || !doc.pages[i]) return;
+  if (editing) commitEdit();
+  vps[cur().id] = { ...vp };
+  doc.cur = i; sel.clear(); hover = null;
+  const v = vps[cur().id];
+  if (v) { vp = { ...v }; req('view'); } else setTimeout(fit, 0);
+  req('scene', 'ovl', 'panel', 'pages', 'view'); markDirty(true);
+}
+function addPage() {
+  pushUndo(); const p = mkPage('Sayfa ' + (doc.pages.length + 1)); doc.pages.push(p);
+  switchPage(doc.pages.length - 1);
+  const r = svg.getBoundingClientRect(); vp = { x: r.width / 2, y: r.height / 2, k: 1 }; req('view');
+}
+function renamePage(i) {
+  const b = $(`[data-pg="${i}"]`); if (!b) return;
+  const inp = document.createElement('input'); inp.className = 'pgedit'; inp.value = doc.pages[i].name; b.replaceWith(inp); inp.focus(); inp.select();
+  const done = ok => { if (ok && inp.value.trim() && inp.value.trim() !== doc.pages[i].name) { pushUndo(); doc.pages[i].name = inp.value.trim(); } renderPages(); req('panel'); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = doc.pages[i].name; inp.blur(); } });
+  inp.addEventListener('blur', () => done(true));
+}
+async function deletePage(i) {
+  if (doc.pages.length < 2) return toast('Son sayfa silinemez');
+  const p = doc.pages[i];
+  if ((p.nodes.length || p.edges.length) && !(await askConfirm('Sayfa silinsin mi?', `"${p.name}" sayfası ve içindeki ${p.nodes.length} şekil silinecek. Geri al ile geri getirebilirsiniz.`, 'Sil', true))) return;
+  pushUndo(); doc.pages.splice(i, 1); doc.cur = clamp(doc.cur >= i ? doc.cur - 1 : doc.cur, 0, doc.pages.length - 1);
+  sel.clear(); req('scene', 'ovl', 'panel', 'pages', 'view'); setTimeout(fit, 0);
+}
+const pagesEl = $('#pages');
+pagesEl.addEventListener('click', ev => { const b = ev.target.closest('[data-pg]'); if (b) switchPage(+b.dataset.pg); });
+pagesEl.addEventListener('dblclick', ev => { const b = ev.target.closest('[data-pg]'); if (b) renamePage(+b.dataset.pg); });
+pagesEl.addEventListener('contextmenu', ev => {
+  const b = ev.target.closest('[data-pg]'); if (!b) return; ev.preventDefault();
+  const i = +b.dataset.pg; switchPage(i);
+  pageMenuIdx = i;
+  showMenu([{ l: 'Yeniden adlandır', c: 'pg-rename' }, { l: 'Çoğalt', c: 'pg-dup' }, { l: 'Sola taşı', c: 'pg-left', dis: i === 0 }, { l: 'Sağa taşı', c: 'pg-right', dis: i === doc.pages.length - 1 }, '-', { l: 'Sil', c: 'pg-del', dis: doc.pages.length < 2 }], ev.clientX, ev.clientY - 180);
+});
+function pageCmd(c) {
+  const i = pageMenuIdx;
+  if (c === 'pg-rename') return renamePage(i);
+  if (c === 'pg-dup') {
+    pushUndo(); const p = doc.pages[i];
+    const c2 = cloneSetFrom(p, 0, 0); const np = { ...mkPage(p.name + ' (kopya)'), bg: p.bg, grid: p.grid, nodes: c2.nodes, edges: c2.edges };
+    doc.pages.splice(i + 1, 0, np); renderPages(); return switchPage(i + 1);
+  }
+  if (c === 'pg-left' || c === 'pg-right') { const j = c === 'pg-left' ? i - 1 : i + 1; if (!doc.pages[j]) return; pushUndo(); const t = doc.pages[i]; doc.pages[i] = doc.pages[j]; doc.pages[j] = t; doc.cur = j; req('pages'); return; }
+  if (c === 'pg-del') return deletePage(i);
+}
+function cloneSetFrom(p, dx, dy) {
+  const map = new Map(), nodes = p.nodes.map(n => { const c = JSON.parse(JSON.stringify(n)); c.id = nid('n'); c.x += dx; c.y += dy; map.set(n.id, c.id); return c; });
+  const edges = p.edges.map(e => { const c = JSON.parse(JSON.stringify(e)); c.id = nid('e'); for (const end of ['s', 't']) { if (c[end].id) c[end].id = map.get(c[end].id) || c[end].id; else { c[end].x += dx; c[end].y += dy; } } return c; });
+  return { nodes, edges };
+}
+
+// ---------- doc name & status ----------
+const nameEl = $('#docname');
+nameEl.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') nameEl.blur(); });
+nameEl.addEventListener('change', () => { doc.name = nameEl.value.trim() || 'Adsız diyagram'; nameEl.value = doc.name; markDirty(); });
+function updateStatus() {
+  const s = $('#savest');
+  if (doc.dirty) { s.textContent = 'Kaydedilmedi'; s.className = 'savest dirty'; s.title = 'Taslak bu cihazda otomatik saklanıyor; dosyaya kaydetmek için Ctrl+S'; }
+  else { s.textContent = doc.saved ? 'Kaydedildi' : ''; s.className = 'savest'; s.title = doc.path || ''; }
+}
+
+// ---------- help ----------
+function helpDialog() {
+  const rows = [['Geri al / yinele', 'Ctrl+Z / Ctrl+Y'], ['Kopyala / kes / yapıştır', 'Ctrl+C / Ctrl+X / Ctrl+V'], ['Çoğalt', 'Ctrl+D'], ['Sil', 'Delete'], ['Tümünü seç', 'Ctrl+A'],
+    ['Metni düzenle', 'F2, Enter ya da yazmaya başla'], ['Düzenlemeyi bitir', 'Esc ya da Ctrl+Enter'], ['Kalın / italik / altı çizili', 'Ctrl+B / Ctrl+I / Ctrl+U'],
+    ['Kaydırma', 'Boşluk + sürükle, orta tuş, tekerlek'], ['Yakınlaştır', 'Ctrl + tekerlek, Ctrl+= / Ctrl+-'], ['Sayfaya sığdır', 'Ctrl+Shift+H'], ['%100', 'Ctrl+0'],
+    ['Taşı (1 px / ızgara)', 'Ok tuşları / Shift + ok'], ['Yapışmadan taşı', 'Alt + sürükle'], ['Oranı koru', 'Shift + boyutlandır'], ['Çoklu seçim', 'Shift + tık, boş alanda sürükle'],
+    ['Öne / arkaya', 'Ctrl+Shift+F / Ctrl+Shift+B'], ['Kaydet / aç', 'Ctrl+S / Ctrl+O']];
+  showModal(`<h2>Klavye kısayolları</h2><table class="keys">${rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td><kbd>${esc(kb(b))}</kbd></td></tr>`).join('')}</table><div class="act"><button class="btn acc" data-close autofocus>Tamam</button></div>`, 'md');
+}
+
+// ===================== caps: desktop app, downloads, AI =====================
+const DT = { api: null, fs: false, canInstall: false, folder: lsGet('kroki.folder') || '~/Documents/Kroki' };
+let DL = null, SAMPLE = null;
+const capUse = name => (window.claude && typeof window.claude.use === 'function') ? Promise.resolve(window.claude.use(name)).catch(() => null) : Promise.resolve(null);
+const errMsg = e => String((e && (e.message || e.code)) || e || 'bilinmeyen hata').replace(/^E[A-Z]+:\s*/, '');
+const joinPath = (f, n) => String(f).replace(/[\\/]+$/, '') + '/' + n;
+const shortPath = p => String(p).replace(/^.*?[\\/](?=[^\\/]+[\\/][^\\/]+$)/, '…/');
+const EXT_RE = /\.(drawio\.svg|drawio\.png|drawio|xml|svg|png|json)$/i;
+const recent = () => { try { return JSON.parse(lsGet('kroki.recent') || '[]').slice(0, 8); } catch (e) { return []; } };
+const addRecent = p => lsSet('kroki.recent', JSON.stringify([p, ...recent().filter(x => x !== p)].slice(0, 8)));
+
+async function initCaps() {
+  capUse('downloads').then(d => { DL = d; });
+  capUse('sample').then(s => { SAMPLE = s; $('#aiBtn').hidden = !s; $('#hintAi').hidden = !s; });
+  const api = await capUse('desktop');
+  DT.api = api;
+  if (api && api.fs) {
+    DT.fs = true;
+    document.body.classList.add('desktop');
+    try { api.app.dock.setIcon(drawAppIcon()).catch(() => { }); } catch (e) { }
+  } else if (api && api.install) {
+    try { DT.canInstall = (await api.install.state()) === 'available'; } catch (e) { DT.canInstall = false; }
+    $('#installBtn').hidden = !DT.canInstall;
+  }
+}
+function drawAppIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.fillStyle = '#ffd84a'; rr(8, 8, 240, 240, 56); g.fill();
+  g.strokeStyle = '#101418'; g.lineWidth = 13; g.lineJoin = 'round'; g.lineCap = 'round';
+  rr(42, 54, 90, 62, 14); g.stroke();
+  g.fillStyle = '#101418'; rr(124, 142, 90, 62, 14); g.fill();
+  g.beginPath(); g.moveTo(132, 85); g.lineTo(169, 85); g.lineTo(169, 122); g.stroke();
+  g.beginPath(); g.moveTo(155, 112); g.lineTo(169, 128); g.lineTo(183, 112); g.stroke();
+  return c.toDataURL('image/png');
+}
+async function installApp() {
+  const api = DT.api; if (!api || !api.install) return;
+  try { const r = await api.install.request(); if (r === 'installed') toast('Kroki masaüstü uygulaması olarak kuruluyor'); else if (r === 'failed') toast('Kurulum tamamlanamadı'); }
+  catch (e) { toast('Kurulum başlatılamadı'); }
+}
+async function ensureFS() {
+  if (!DT.fs) return 'no';
+  const P = DT.api.permissions; let st = 'unavailable';
+  try { st = await P.state('full-access'); } catch (e) { }
+  if (st === 'prompt') { try { const m = await P.request(['full-access']); st = m['full-access']; } catch (e) { st = 'unavailable'; } }
+  if (st === 'granted') return 'ok';
+  if (st === 'denied') {
+    const d = showModal(`<h2>Dosya erişimi kapalı</h2><p class="sub">Kroki'nin diyagramları diske kaydedip açabilmesi için dosya erişimine izin verin.</p><div class="act"><button class="btn ghost" data-close>Vazgeç</button><button class="btn acc" id="pmOk">İzinleri aç</button></div>`, 'sm');
+    $('#pmOk', d).onclick = () => { DT.api.permissions.manage().catch(() => { }); closeModal(); };
+    return 'denied';
+  }
+  return 'no';
+}
+// opened as a plain file outside Claude: no runtime, so downloads go through an ordinary link
+const STANDALONE = !(window.claude && typeof window.claude.use === 'function');
+function linkDownload(name, data) {
+  const type = /\.png$/i.test(name) ? 'image/png' : /\.svg$/i.test(name) ? 'image/svg+xml' : 'application/xml';
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('İndirildi: ' + name); return true;
+}
+async function saveBlob(name, data) {
+  if (STANDALONE) return linkDownload(name, data);
+  if (DL) {
+    try { const r = await DL.save({ filename: name, data }); toast(r && r.status === 'delivered' ? 'Gönderildi' : 'İndirildi: ' + name); return true; }
+    catch (e) {
+      const c = e && e.code;
+      if (c === 'declined') return false;
+      if (c === 'rate_limited') { toast('Biraz bekleyip tekrar deneyin'); return false; }
+      if (c === 'host_unavailable') { toast('Bu uygulama dosya kaydedemiyor; Kroki\'yi tarayıcıda ya da bilgisayarda açın'); return false; }
+    }
+  }
+  const f = await ensureFS();
+  if (f === 'ok') {
+    const path = joinPath(DT.folder, name);
+    try {
+      await DT.api.fs.mkdir(DT.folder, { recursive: true }).catch(() => { });
+      await (typeof data === 'string' ? DT.api.fs.writeFile(path, data, 'utf8') : DT.api.fs.writeFile(path, data));
+      toast('Kaydedildi: ' + shortPath(path));
+      try { DT.api.shell.showItemInFolder(path).catch(() => { }); } catch (e) { }
+      return true;
+    } catch (e) { toast('Kaydedilemedi: ' + errMsg(e)); return false; }
+  }
+  if (f === 'no') toast('Bu görünümde dosya indirilemiyor');
+  return false;
+}
+
+// ---------- save / open ----------
+async function saveCmd(as) {
+  if (editing) commitEdit();
+  const xml = mxfileXML(doc.pages);
+  const f = DT.fs ? await ensureFS() : 'no';
+  if (f === 'denied') return;
+  if (f === 'ok') { if (!as && doc.path) return writeDoc(doc.path); return saveDialog(); }
+  const ok = STANDALONE ? linkDownload(safeName(doc.name) + '.drawio', xml) : await saveBlob(safeName(doc.name) + '.drawio.svg', pageSVG(cur(), xml));
+  if (ok) { doc.dirty = false; doc.saved = true; persist(); updateStatus(); }
+}
+async function writeDoc(path) {
+  const xml = mxfileXML(doc.pages);
+  try {
+    await DT.api.fs.writeFile(path, /\.svg$/i.test(path) ? pageSVG(cur(), xml) : xml, 'utf8');
+    doc.path = path; doc.dirty = false; doc.saved = true; addRecent(path); persist(); updateStatus();
+    toast('Kaydedildi: ' + shortPath(path));
+  } catch (e) { toast('Kaydedilemedi: ' + errMsg(e)); }
+}
+function saveDialog() {
+  const d = showModal(`<h2>Farklı kaydet</h2>
+<label class="fld"><span>Klasör</span><input id="sdFolder" class="txt" value="${esc(DT.folder)}" spellcheck="false"></label>
+<label class="fld"><span>Dosya adı</span><span class="inl"><input id="sdName" class="txt" value="${esc(safeName(doc.name))}" spellcheck="false" autofocus><select id="sdExt" aria-label="Dosya türü"><option value=".drawio">.drawio</option><option value=".drawio.svg">.drawio.svg</option></select></span></label>
+<p class="sub" id="sdMsg">.drawio dosyalarını draw.io masaüstü uygulaması da doğrudan açar. .drawio.svg hem resim olarak görünür hem düzenlenebilir.</p>
+<div class="act"><button class="btn ghost" data-close>Vazgeç</button><button class="btn acc" id="sdOk">Kaydet</button></div>`, 'md');
+  let confirmPath = null;
+  const go = async () => {
+    const folder = $('#sdFolder', d).value.trim() || DT.folder, name = safeName($('#sdName', d).value), path = joinPath(folder, name + $('#sdExt', d).value), msg = $('#sdMsg', d);
+    try { await DT.api.fs.mkdir(folder, { recursive: true }); } catch (e) { if (!/EEXIST/.test(e.message || '')) { msg.textContent = 'Klasör oluşturulamadı: ' + errMsg(e); msg.className = 'sub warn'; return; } }
+    if (confirmPath !== path && await DT.api.fs.exists(path).catch(() => false)) { confirmPath = path; msg.textContent = 'Bu adda bir dosya var. Üzerine yazmak için Kaydet\'e yeniden basın.'; msg.className = 'sub warn'; $('#sdOk', d).textContent = 'Üzerine yaz'; return; }
+    DT.folder = folder; lsSet('kroki.folder', folder);
+    doc.name = name; nameEl.value = name;
+    closeModal(); await writeDoc(path);
+  };
+  $('#sdOk', d).onclick = go;
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } });
+  d.addEventListener('input', () => { confirmPath = null; $('#sdOk', d).textContent = 'Kaydet'; });
+}
+async function openCmd() {
+  if (DT.fs) { const f = await ensureFS(); if (f === 'ok') return openDialog(); if (f === 'denied') return; }
+  $('#fileIn').value = ''; $('#fileIn').click();
+}
+function openDialog() {
+  const d = showModal(`<h2>Aç</h2><div class="inl"><input id="odFolder" class="txt" value="${esc(DT.folder)}" aria-label="Klasör" spellcheck="false"><button class="btn ghost" id="odGo">Göster</button></div>
+<div id="odList" class="flist"><p class="sub">Yükleniyor…</p></div>
+<div class="act"><button class="btn ghost" id="odPick">Başka bir dosya seç…</button><span class="grow"></span><button class="btn ghost" data-close>Vazgeç</button></div>`, 'md');
+  const load = async () => {
+    const folder = $('#odFolder', d).value.trim() || DT.folder, L = $('#odList', d);
+    L.innerHTML = '<p class="sub">Yükleniyor…</p>';
+    try {
+      await DT.api.fs.mkdir(folder, { recursive: true }).catch(() => { });
+      const ents = (await DT.api.fs.readdir(folder)).filter(e => e.isFile && /\.(drawio|drawio\.svg|drawio\.png|xml)$/i.test(e.name));
+      const st = await Promise.all(ents.map(e => DT.api.fs.stat(joinPath(folder, e.name)).then(s => ({ e, s })).catch(() => ({ e, s: { mtimeMs: 0 } }))));
+      st.sort((a, b) => b.s.mtimeMs - a.s.mtimeMs);
+      DT.folder = folder; lsSet('kroki.folder', folder);
+      const rec = recent().filter(p => !p.startsWith(folder.replace(/[\\/]+$/, '') + '/'));
+      const fmt = ms => ms ? new Date(ms).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      L.innerHTML = (st.length ? st.map(({ e, s }) => `<button class="fi" data-path="${esc(joinPath(folder, e.name))}"><span class="fn">${esc(e.name)}</span><span class="fd">${esc(fmt(s.mtimeMs))}</span></button>`).join('')
+        : '<p class="sub">Bu klasörde diyagram yok. Kaydettiğiniz dosyalar burada listelenir.</p>')
+        + (rec.length ? '<h3>Son açılanlar</h3>' + rec.map(p => `<button class="fi" data-path="${esc(p)}"><span class="fn">${esc(p)}</span></button>`).join('') : '');
+    } catch (e) { L.innerHTML = `<p class="sub warn">Klasör okunamadı: ${esc(errMsg(e))}</p>`; }
+  };
+  $('#odGo', d).onclick = load;
+  $('#odFolder', d).addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+  $('#odPick', d).onclick = () => { closeModal(); $('#fileIn').value = ''; $('#fileIn').click(); };
+  $('#odList', d).addEventListener('click', e => { const b = e.target.closest('[data-path]'); if (b) { closeModal(); openPath(b.dataset.path); } });
+  load();
+}
+async function openPath(path) {
+  try {
+    let text;
+    if (/\.png$/i.test(path)) { text = pngText(await DT.api.fs.readFile(path)); if (!text) throw new Error('Bu PNG içinde diyagram verisi yok'); }
+    else text = await DT.api.fs.readFile(path, 'utf8');
+    const pages = await parseDrawio(text);
+    if (await replaceDoc(pages, path.split(/[\\/]/).pop().replace(EXT_RE, ''), /\.(drawio|drawio\.svg)$/i.test(path) ? path : null)) addRecent(path);
+  } catch (e) { toast('Açılamadı: ' + errMsg(e)); }
+}
+
+// ---------- export ----------
+function exportDialog() {
+  if (editing) commitEdit();
+  const hasSel = sel.size > 0;
+  let fmt = 'png', scope = hasSel ? 'sel' : 'page', scale = 2;
+  const d = showModal(`<h2>Dışa aktar</h2>
+<div class="fld"><span>Biçim</span><div class="seg big" id="xFmt"><button class="sb" data-v="png">PNG</button><button class="sb" data-v="svg">SVG</button><button class="sb" data-v="drawio">draw.io</button></div></div>
+<div class="fld" id="xScopeF"><span>Kapsam</span><div class="seg big" id="xScope"><button class="sb" data-v="page">Bu sayfa</button><button class="sb" data-v="sel"${hasSel ? '' : ' disabled'}>Seçim</button></div></div>
+<div class="fld" id="xScaleF"><span>Ölçek</span><div class="seg big" id="xScale"><button class="sb" data-v="1">1×</button><button class="sb" data-v="2">2×</button><button class="sb" data-v="3">3×</button></div></div>
+<label class="chk" id="xTrF"><input type="checkbox" id="xTr" class="tg"> Saydam arka plan</label>
+<p class="sub" id="xNote"></p>
+<div class="act"><button class="btn ghost" data-close>Vazgeç</button><button class="btn acc" id="xGo">Dışa aktar</button></div>`, 'md');
+  const sync = () => {
+    for (const [id, v] of [['#xFmt', fmt], ['#xScope', scope], ['#xScale', String(scale)]]) $$('.sb', $(id, d)).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
+    $('#xScaleF', d).hidden = $('#xTrF', d).hidden = fmt !== 'png';
+    $('#xScopeF', d).hidden = fmt === 'drawio';
+    $('#xNote', d).textContent = fmt === 'png' ? 'PNG içine diyagram verisi gömülür; dosyayı Kroki ile yeniden açıp düzenleyebilirsiniz.'
+      : fmt === 'svg' ? 'Düzenlenebilir SVG: draw.io ve Kroki bu dosyayı açıp düzenler; tarayıcıda resim olarak da görünür.'
+        : DT.fs || STANDALONE ? 'Tüm sayfaları içeren bir .drawio dosyası kaydedilir.' : 'Bu görünüm .drawio dosyası indiremiyor. Sayfanın XML\'i panoya kopyalanır; draw.io tuvaline Ctrl+V ile yapıştırın. Dosya olarak almak için SVG\'yi seçin.';
+    $('#xGo', d).textContent = fmt === 'drawio' && !DT.fs && !STANDALONE ? 'Panoya kopyala' : 'Dışa aktar';
+  };
+  d.addEventListener('click', e => {
+    const b = e.target.closest('.sb'); if (!b || b.disabled) return;
+    const g = b.parentElement.id;
+    if (g === 'xFmt') fmt = b.dataset.v; else if (g === 'xScope') scope = b.dataset.v; else if (g === 'xScale') scale = +b.dataset.v;
+    sync();
+  });
+  $('#xGo', d).onclick = async () => {
+    const ids = scope === 'sel' ? new Set([...sel, ...selectionEdges().map(e => e.id)]) : null;
+    const base = safeName(doc.name) + (doc.pages.length > 1 ? '-' + safeName(cur().name) : ''), xml = mxfileXML(doc.pages);
+    try {
+      if (fmt === 'png') { const bytes = pngAddText(await renderPNG(cur(), ids, scale, $('#xTr', d).checked), 'mxfile', encodeURIComponent(xml)); closeModal(); await saveBlob(base + '.png', bytes); }
+      else if (fmt === 'svg') { closeModal(); await saveBlob(base + '.drawio.svg', pageSVG(cur(), xml, ids)); }
+      else { closeModal(); if (STANDALONE) linkDownload(safeName(doc.name) + '.drawio', xml); else if (DT.fs && (await ensureFS()) === 'ok') saveDialog(); else copyText(modelXML(cur()), 'Kopyalandı — draw.io tuvaline Ctrl+V ile yapıştırın'); }
+    } catch (e) { toast('Dışa aktarılamadı: ' + errMsg(e)); }
+  };
+  sync();
+}
+
+// ---------- AI ----------
+const AI_TYPES = {
+  user: 'person / end user', users: 'group of users or a team', browser: 'web app / frontend', mobile: 'mobile app', desktopc: 'desktop client',
+  gateway: 'API gateway / ingress / reverse proxy', lb: 'load balancer', service: 'microservice / backend service', server: 'server / VM / host',
+  pod: 'container / pod', cluster: 'cluster', database: 'database', cache: 'cache such as Redis', queue: 'message queue, topic or stream such as Kafka or RabbitMQ',
+  storage: 'object or file storage', func: 'serverless function or batch job', lock: 'identity, auth or security service', firewall: 'firewall / WAF',
+  monitor: 'monitoring, logging or metrics', pipeline: 'CI/CD pipeline or build', mail: 'notification, e-mail or SMS', clock: 'scheduler / cron', external: 'external or third-party system',
+  rounded: 'generic component box', rect: 'generic box', terminator: 'flowchart start or end', process: 'flowchart step', decision: 'flowchart yes/no decision',
+  data: 'flowchart input or output', document: 'document or report', cylinder: 'flowchart data store', actor: 'UML actor', note: 'note or comment', cloud: 'cloud / internet', ellipse: 'state or use case'
+};
+function aiPrompt(text) {
+  return `You turn a description into a diagram for a diagram editor. Reply with ONLY one JSON object and no other text, in this shape:
+{"direction":"LR","nodes":[{"id":"gw","label":"API Gateway","type":"gateway","color":"blue"}],"edges":[{"from":"gw","to":"svc","label":"REST","dashed":false,"arrow":"end"}],"groups":[{"label":"Kubernetes","nodes":["svc"]}]}
+
+Node types (pick the closest): ${Object.entries(AI_TYPES).map(([k, v]) => k + ' = ' + v).join('; ')}.
+Colors: white, blue, green, orange, yellow, red, purple, gray, dark. Use colour to tell layers or roles apart; omit it when unsure.
+Rules:
+- Labels are short (1-4 words; "\\n" starts a second line) and written in the same language as the description.
+- At most 40 nodes. Every edge uses existing node ids and points in the direction of the call or the flow.
+- "direction" is "LR" for architectures, pipelines and data flows, "TB" for flowcharts, processes and hierarchies.
+- Flowcharts use terminator, process, decision and data; label decision branches on their edges (for Turkish: Evet / Hayır).
+- Software architecture uses the icon types (gateway, service, database, queue, cache and so on).
+- "groups" are optional boundaries such as a cluster, network, layer or bounded context; a node is in at most one group.
+- "dashed": true for asynchronous messages, events or optional links. "arrow" is "end" (default), "both" or "none".
+
+Description:
+${text}`;
+}
+function aiLayout(spec) {
+  const dir = spec && spec.direction === 'TB' ? 'TB' : 'LR', ids = new Set(), nodes = [];
+  for (const r of (Array.isArray(spec && spec.nodes) ? spec.nodes : []).slice(0, 60)) {
+    const id = String(r && r.id != null ? r.id : '').trim(); if (!id || ids.has(id)) continue; ids.add(id);
+    const t = String(r.type || ''), type = SH[t] && !SH[t].hidden && !SH[t].container && !SH[t].textOnly ? t : 'rounded';
+    nodes.push({ id, type, label: String(r.label != null ? r.label : id).slice(0, 80).replace(/\\n/g, '\n'), color: COLORNAME[String(r.color || '').toLowerCase()], i: nodes.length });
+  }
+  const edges = (Array.isArray(spec && spec.edges) ? spec.edges : []).filter(e => e && ids.has(String(e.from)) && ids.has(String(e.to))).slice(0, 150)
+    .map(e => ({ from: String(e.from), to: String(e.to), label: String(e.label || '').slice(0, 60), dashed: !!e.dashed, arrow: e.arrow === 'both' || e.arrow === 'none' ? e.arrow : 'end' }));
+  const groups = (Array.isArray(spec && spec.groups) ? spec.groups : []).slice(0, 12).map(g => ({ label: String((g && g.label) || '').slice(0, 60), nodes: (Array.isArray(g && g.nodes) ? g.nodes : []).map(String).filter(i => ids.has(i)) })).filter(g => g.nodes.length);
+  const gOf = new Map(); groups.forEach((g, gi) => g.nodes.forEach(id => { if (!gOf.has(id)) gOf.set(id, gi); }));
+  groups.forEach((g, gi) => { g.nodes = g.nodes.filter(id => gOf.get(id) === gi); });
+  const gk = n => gOf.has(n.id) ? gOf.get(n.id) : -1;
+  // break cycles, rank by longest path
+  const outE = new Map(nodes.map(n => [n.id, []])), state = new Map(), dag = [];
+  for (const e of edges) outE.get(e.from).push(e);
+  const dfs = id => { state.set(id, 1); for (const e of outE.get(id)) { const s = state.get(e.to); if (s === 1 || e.from === e.to) continue; dag.push(e); if (!s) dfs(e.to); } state.set(id, 2); };
+  const indeg = new Map(nodes.map(n => [n.id, 0])); edges.forEach(e => indeg.set(e.to, indeg.get(e.to) + 1));
+  nodes.filter(n => !indeg.get(n.id)).forEach(n => { if (!state.get(n.id)) dfs(n.id); });
+  nodes.forEach(n => { if (!state.get(n.id)) dfs(n.id); });
+  const out = new Map(nodes.map(n => [n.id, []])), inn = new Map(nodes.map(n => [n.id, []]));
+  for (const e of dag) { out.get(e.from).push(e.to); inn.get(e.to).push(e.from); }
+  const rank = new Map(), deg = new Map(nodes.map(n => [n.id, inn.get(n.id).length])), q = nodes.filter(n => !deg.get(n.id)).map(n => n.id);
+  q.forEach(id => rank.set(id, 0));
+  while (q.length) { const id = q.shift(); for (const t of out.get(id)) { rank.set(t, Math.max(rank.get(t) || 0, rank.get(id) + 1)); deg.set(t, deg.get(t) - 1); if (!deg.get(t)) q.push(t); } }
+  nodes.forEach(n => { if (!rank.has(n.id)) rank.set(n.id, 0); });
+  for (const n of nodes) if (!inn.get(n.id).length && out.get(n.id).length) rank.set(n.id, Math.max(0, Math.min(...out.get(n.id).map(t => rank.get(t))) - 1));
+  const maxR = Math.max(0, ...rank.values()), layers = Array.from({ length: maxR + 1 }, () => []);
+  nodes.forEach(n => layers[rank.get(n.id)].push(n));
+  const pos = new Map(), order = L => { L.sort((a, b) => gk(a) - gk(b) || a.b - b.b || a.i - b.i); L.forEach((n, i) => pos.set(n.id, i)); };
+  layers.forEach(L => { L.forEach(n => { n.b = n.i; }); order(L); });
+  for (let it = 0; it < 8; it++) {
+    const down = it % 2 === 0;
+    for (const L of down ? layers : [...layers].reverse()) {
+      for (const n of L) { const nb = down ? inn.get(n.id) : out.get(n.id); n.b = nb.length ? nb.reduce((s, id) => s + pos.get(id), 0) / nb.length : pos.get(n.id); }
+      order(L);
+    }
+  }
+  const font = fontOf(BASE);
+  const size = n => {
+    const d = SH[n.type], lw = Math.max(...n.label.split('\n').map(l => textW(l, font)));
+    if (d.icon) return { w: d.w, h: d.h, lh: 18 * n.label.split('\n').length + 8, vw: Math.max(d.w, Math.min(lw, d.w + 70)) };
+    if (n.type === 'actor') return { w: 30, h: 60, lh: 26, vw: Math.max(60, lw) };
+    if (n.type === 'decision' || n.type === 'diamond') return { w: Math.max(130, lw * 1.6 + 30), h: 84, lh: 0 };
+    const w = clamp(Math.ceil((lw + 34) / 10) * 10, 120, 220), lines = wrap(n.label, w - 10, font).length;
+    return { w, h: Math.max(60, lines * 17 + 26), lh: 0 };
+  };
+  const LR = dir === 'LR', GAP_R = edges.some(e => e.label) ? 150 : 110, GAP_N = 44, P = new Map();
+  let off = 0;
+  for (const L of layers) {
+    if (!L.length) continue;
+    const sz = L.map(n => ({ n, ...size(n) }));
+    const thick = Math.max(...sz.map(s => LR ? Math.max(s.w, s.vw || 0) : s.h + s.lh));
+    let total = 0; const items = [];
+    sz.forEach((s, i) => { const extra = i > 0 && gk(sz[i - 1].n) !== gk(s.n) ? 50 : 0; const along = LR ? s.h + s.lh : Math.max(s.w, s.vw || 0); items.push({ s, at: total + extra, along }); total += extra + along + GAP_N; });
+    total -= GAP_N;
+    for (const it of items) {
+      const s = it.s, a = it.at - total / 2;
+      if (LR) P.set(s.n.id, { x: off + (thick - s.w) / 2, y: a, w: s.w, h: s.h });
+      else P.set(s.n.id, { x: a + (it.along - s.w) / 2, y: off + (thick - s.h - s.lh) / 2, w: s.w, h: s.h });
+    }
+    off += thick + GAP_R;
+  }
+  const map = new Map(), outN = [];
+  for (const n of nodes) {
+    const p = P.get(n.id), k = mkNode(n.type, Math.round(p.x / 10) * 10, Math.round(p.y / 10) * 10, { w: p.w, h: p.h, text: n.label });
+    if (n.color != null) applyPreset(k, n.color);
+    map.set(n.id, k.id); outN.push(k);
+  }
+  const kOf = id => outN.find(k => k.id === map.get(id));
+  // keep non-members out of each group's box: per lane, stack them away from the group
+  const rev = new Map([...map].map(([a, b]) => [b, a]));
+  for (const g of groups) {
+    const mem = new Set(g.nodes.map(id => map.get(id))), b0 = bboxOf(g.nodes.map(id => visBox(kOf(id))));
+    const gb = { x: b0.x - 26, y: b0.y - 42, w: b0.w + 52, h: b0.h + 66 }, lanes = new Map();
+    for (const k of outN) {
+      if (mem.has(k.id)) continue;
+      const vb = visBox(k), ov = LR ? vb.x < gb.x + gb.w && vb.x + vb.w > gb.x : vb.y < gb.y + gb.h && vb.y + vb.h > gb.y;
+      if (!ov) continue;
+      const r = rank.get(rev.get(k.id)); if (!lanes.has(r)) lanes.set(r, []); lanes.get(r).push(k);
+    }
+    const lo = b => LR ? b.y : b.x, hi = b => LR ? b.y + b.h : b.x + b.w, mv = (k, d) => { if (LR) k.y += d; else k.x += d; };
+    const gc = (lo(gb) + hi(gb)) / 2, cOf = k => { const b = visBox(k); return (lo(b) + hi(b)) / 2; };
+    const want = new Map();
+    for (const L of lanes.values()) for (const k of L) {
+      const id = rev.get(k.id), nb = edges.filter(e => e.from === id || e.to === id).map(e => e.from === id ? e.to : e.from).filter(x => x !== id);
+      want.set(k, nb.length ? nb.reduce((s2, x) => s2 + cOf(kOf(x)), 0) / nb.length : cOf(k));
+    }
+    for (const L of lanes.values()) {
+      const before = L.filter(k => want.get(k) < gc).sort((a, b) => want.get(a) - want.get(b) || cOf(a) - cOf(b));
+      const after = L.filter(k => want.get(k) >= gc).sort((a, b) => want.get(b) - want.get(a) || cOf(b) - cOf(a));
+      before.reverse(); after.reverse();
+      let c = lo(gb) - 28;
+      for (const k of before) { const e2 = hi(visBox(k)); if (e2 > c) mv(k, c - e2); c = lo(visBox(k)) - 28; }
+      c = hi(gb) + 28;
+      for (const k of after) { const s2 = lo(visBox(k)); if (s2 < c) mv(k, c - s2); c = hi(visBox(k)) + 28; }
+    }
+  }
+  // edges that run against the flow go around the side instead of through the middle
+  const outE2 = edges.map(e => {
+    const st = { dash: e.dashed ? 'dashed' : 'solid', start: e.arrow === 'both' ? 'arrow' : 'none', end: e.arrow === 'none' ? 'none' : 'arrow' };
+    let sp = null, tp = null;
+    if (rank.get(e.to) < rank.get(e.from)) {
+      const rel = id => { const L = layers[rank.get(id)]; return L.length > 1 ? pos.get(id) / (L.length - 1) : .5; };
+      let t = rel(e.to); if (t === .5) t = rel(e.from);
+      const far = t > .5 || (t === .5);
+      sp = tp = LR ? (far ? 's' : 'n') : (far ? 'e' : 'w');
+    }
+    return mkEdge({ id: map.get(e.from), port: sp }, { id: map.get(e.to), port: tp }, { text: e.label, style: st });
+  });
+  const gN = groups.map(g => {
+    const b = bboxOf(g.nodes.map(id => visBox(outN.find(k => k.id === map.get(id)))));
+    return mkNode('boundary', b.x - 26, b.y - 42, { w: b.w + 52, h: b.h + 66, text: g.label || 'Grup' });
+  });
+  return { nodes: [...gN, ...outN], edges: outE2 };
+}
+function insertAI(r, where, text) {
+  pushUndo();
+  if (where === 'new') {
+    const p = mkPage(text.split(/\s+/).slice(0, 4).join(' ').slice(0, 32) || 'AI çizimi');
+    doc.pages.push(p); vps[cur().id] = { ...vp }; doc.cur = doc.pages.length - 1;
+  }
+  const p = cur(), b0 = pageBounds(p), b = pageBounds({ ...p, nodes: r.nodes, edges: r.edges });
+  if (b0 && b) { const dx = Math.round((b0.x + b0.w + 120 - b.x) / 10) * 10, dy = Math.round((b0.y - b.y) / 10) * 10; for (const n of r.nodes) { n.x += dx; n.y += dy; } }
+  p.nodes.unshift(...r.nodes.filter(n => n.type === 'boundary'));
+  p.nodes.push(...r.nodes.filter(n => n.type !== 'boundary'));
+  p.edges.push(...r.edges);
+  sel = new Set(r.nodes.map(n => n.id));
+  req('scene', 'ovl', 'panel', 'pages', 'view');
+  const ids = new Set([...r.nodes.map(n => n.id), ...r.edges.map(e => e.id)]);
+  setTimeout(() => fitTo(pageBounds(cur(), ids), 1), 0);
+}
+let aiCtl = null;
+const AI_EX = [
+  ['Mikroservis mimarisi', 'Kullanıcılar web ve mobil uygulamadan API Gateway\'e gelir. Gateway kimlik servisinden token doğrular; hasta, randevu ve fatura servislerine yönlendirir. Servisler Kubernetes kümesinde çalışır, her birinin kendi PostgreSQL veritabanı var. Randevu servisi Redis önbellek kullanır. Fatura servisi Kafka\'ya olay yazar, bildirim servisi bu olayları dinleyip SMS gönderir.'],
+  ['CI/CD hattı', 'Geliştirici GitLab\'a push eder. Pipeline derler, birim testleri ve SonarQube analizi çalıştırır, Docker imajını Harbor\'a gönderir. ArgoCD imajı önce test, onaydan sonra canlı Kubernetes ortamına dağıtır. Grafana ve Prometheus canlıyı izler.'],
+  ['Giriş akışı', 'Kullanıcı giriş sayfasını açar, kullanıcı adı ve şifre girer. Bilgiler doğruysa iki adımlı doğrulama kodu gönderilir; kod doğruysa ana sayfaya yönlenir, yanlışsa 3 denemeden sonra hesap kilitlenir. Bilgiler yanlışsa hata gösterilir ve forma dönülür.'],
+  ['Olay güdümlü sipariş', 'Sipariş servisi siparişi kaydedip Kafka\'ya SiparisOlusturuldu olayı yazar. Stok, ödeme ve kargo servisleri olayı dinler. Ödeme başarısızsa telafi olayı yayınlanır ve stok geri alınır.']];
+function aiDialog() {
+  if (!SAMPLE) { toast('AI bu görünümde kullanılamıyor'); return; }
+  if (editing) commitEdit();
+  let where = cur().nodes.length ? 'new' : 'here';
+  const d = showModal(`<h2>AI ile çiz</h2><p class="sub">Ne çizmek istediğinizi anlatın. Claude diyagramı kurar, siz düzenlersiniz.</p>
+<textarea id="aiText" class="txt" rows="6" placeholder="Örnek: Kullanıcı mobil uygulamadan API Gateway'e gelir. Gateway sipariş ve ödeme servislerine yönlendirir. İkisi de PostgreSQL kullanır, ödeme servisi Kafka'ya olay yazar." autofocus></textarea>
+<div class="chips">${AI_EX.map(([l], i) => `<button class="chip" data-ex="${i}">${esc(l)}</button>`).join('')}</div>
+<div class="fld"><span>Nereye</span><div class="seg big" id="aiWhere"><button class="sb" data-v="new">Yeni sayfa</button><button class="sb" data-v="here">Bu sayfa</button></div></div>
+<p class="sub" id="aiStatus" aria-live="polite"></p>
+<div class="act"><button class="btn ghost" data-close>Vazgeç</button><button class="btn acc" id="aiGo">Oluştur</button></div>`, 'md', () => { if (aiCtl) aiCtl.abort(); });
+  const ta2 = $('#aiText', d), st = $('#aiStatus', d), go = $('#aiGo', d);
+  const say = (t, warn) => { st.textContent = t; st.className = 'sub' + (warn ? ' warn' : ''); };
+  const syncW = () => $$('#aiWhere .sb', d).forEach(b => b.classList.toggle('on', b.dataset.v === where));
+  syncW();
+  d.addEventListener('click', e => {
+    const c = e.target.closest('[data-ex]'); if (c) { ta2.value = AI_EX[+c.dataset.ex][1]; ta2.focus(); }
+    const w = e.target.closest('#aiWhere .sb'); if (w) { where = w.dataset.v; syncW(); }
+  });
+  ta2.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go.click(); } });
+  go.onclick = async () => {
+    if (aiCtl) { aiCtl.abort(); return; }
+    const text = ta2.value.trim();
+    if (text.length < 6) { say('Ne çizmek istediğinizi bir iki cümleyle yazın.', true); return; }
+    aiCtl = new AbortController(); go.textContent = 'Durdur'; go.classList.replace('acc', 'ghost'); say('Claude düşünüyor…');
+    try {
+      const spec = await SAMPLE.json(aiPrompt(text), { signal: aiCtl.signal, onText: ({ text: t }) => say(`Yanıt geliyor… ${t.length} karakter`) });
+      say('Yerleştiriliyor…');
+      const r = aiLayout(spec || {});
+      if (!r.nodes.length) throw { code: 'empty' };
+      aiCtl = null; closeModal();
+      insertAI(r, where, text);
+      toast('Diyagram hazır; istediğiniz gibi düzenleyin');
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'cancelled') say('Durduruldu.');
+      else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) { say('Bu görünümde Claude kullanılamıyor.', true); $('#aiBtn').hidden = true; }
+      else if (c === 'rate_limited') say('Kullanım sınırına ulaşıldı; biraz sonra yeniden deneyin.', true);
+      else if (c === 'invalid_json' || c === 'empty') say('Yanıttan diyagram çıkarılamadı. Tarifi biraz daha net yazıp yeniden deneyin.', true);
+      else if (c === 'refused') say('Bu tarif için diyagram üretilemedi; farklı ifade etmeyi deneyin.', true);
+      else if (c === 'session_expired') say('Oturum süresi doldu; yeniden giriş yapın.', true);
+      else if (c === 'prompt_too_large') say('Tarif çok uzun; kısaltıp yeniden deneyin.', true);
+      else say('Bağlantı sorunu oluştu; yeniden deneyin.', true);
+    } finally { aiCtl = null; if (document.body.contains(go)) { go.textContent = 'Oluştur'; go.classList.replace('ghost', 'acc'); } }
+  };
+}
+
+// ===================== main: documents, persistence, init =====================
+let persistT = 0;
+function persist() {
+  clearTimeout(persistT);
+  lsSet('kroki.doc', JSON.stringify({ v: 1, name: doc.name, path: doc.path, saved: doc.saved, dirty: doc.dirty, cur: doc.cur, pages: doc.pages }));
+}
+function markDirty(persistOnly) {
+  if (!doc) return;
+  if (!persistOnly) doc.dirty = true;
+  clearTimeout(persistT); persistT = setTimeout(persist, 500);
+  updateStatus();
+}
+const hasContent = () => doc.pages.some(p => p.nodes.length || p.edges.length);
+function setDoc(d) {
+  if (editing) commitEdit(true);
+  doc = d; sel.clear(); hover = null; drag = null;
+  for (const k in vps) delete vps[k];
+  undoS.length = 0; redoS.length = 0;
+  nameEl.value = doc.name;
+  persist(); updateStatus();
+  req('scene', 'ovl', 'panel', 'pages', 'view');
+  setTimeout(fit, 0);
+}
+async function replaceDoc(pages, name, path) {
+  if (doc.dirty && hasContent() && !(await askConfirm('Kaydedilmemiş değişiklikler var', 'Açtığınız dosya mevcut diyagramın yerini alacak ve kaydedilmemiş değişiklikler kaybolacak.', 'Yine de aç', true))) return false;
+  setDoc({ name: name || 'Adsız diyagram', pages, cur: 0, path: path || null, dirty: false, saved: !!path });
+  toast(`"${name}" açıldı · ${pages.length} sayfa`);
+  return true;
+}
+async function newDoc() {
+  if (doc.dirty && hasContent() && !(await askConfirm('Yeni diyagram', 'Kaydedilmemiş değişiklikler var. Yeni diyagram bunların yerini alacak.', 'Yeni diyagram', true))) return;
+  setDoc({ name: 'Adsız diyagram', pages: [mkPage('Sayfa 1')], cur: 0, path: null, dirty: false, saved: false });
+  const r = svg.getBoundingClientRect(); setTimeout(() => { vp = { x: r.width / 2, y: r.height / 2, k: 1 }; req('view'); }, 0);
+}
+async function openFiles(files) {
+  const f = files && files[0]; if (!f) return;
+  try {
+    let text;
+    if (/png$/i.test(f.type) || /\.png$/i.test(f.name)) { text = pngText(new Uint8Array(await f.arrayBuffer())); if (!text) throw new Error('Bu PNG içinde diyagram verisi yok'); }
+    else text = await f.text();
+    const pages = await parseDrawio(text);
+    await replaceDoc(pages, f.name.replace(EXT_RE, ''), null);
+  } catch (e) { toast('Açılamadı: ' + errMsg(e)); }
+}
+$('#fileIn').addEventListener('change', ev => openFiles(ev.target.files));
+// drop: diagram files open, plain images are placed on the canvas
+stage.addEventListener('dragover', ev => { if ([...ev.dataTransfer.types].includes('Files')) { ev.preventDefault(); stage.classList.add('drop'); } });
+stage.addEventListener('dragleave', ev => { if (ev.target === stage || !stage.contains(ev.relatedTarget)) stage.classList.remove('drop'); });
+stage.addEventListener('drop', async ev => {
+  ev.preventDefault(); stage.classList.remove('drop');
+  const f = ev.dataTransfer.files[0]; if (!f) return;
+  const isImg = /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type);
+  if (isImg) {
+    let diagram = false;
+    if (f.type === 'image/png') diagram = !!pngText(new Uint8Array(await f.arrayBuffer()));
+    if (f.type === 'image/svg+xml') diagram = /\scontent="/.test((await f.text()).slice(0, 20000));
+    if (!diagram) return placeImage(f, toWorld(ev));
+  }
+  openFiles([f]);
+});
+function placeImage(f, p) {
+  if (f.size > 4e6) return toast('Görsel çok büyük (en fazla 4 MB)');
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 360 / Math.max(img.width, img.height, 1)), w = Math.max(20, Math.round(img.width * sc)), h = Math.max(20, Math.round(img.height * sc));
+      const n = mkNode('image', snapv(p.x - w / 2), snapv(p.y - h / 2), { w, h, text: '', style: { image: rd.result, fill: 'none', stroke: 'none' } });
+      pushUndo(); cur().nodes.push(n); sel = new Set([n.id]); req('scene', 'ovl', 'panel');
+    };
+    img.onerror = () => toast('Görsel okunamadı');
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+
+function sampleDoc() {
+  const p = mkPage('Örnek');
+  const N = (type, x, y, text, o = {}) => { const n = mkNode(type, x, y, { text, ...o }); p.nodes.push(n); return n; };
+  const blue = { fill: '#dae8fc', stroke: '#6c8ebf' };
+  const bd = N('boundary', 450, 100, 'Kubernetes kümesi', { w: 330, h: 336 });
+  N('heading', 40, 0, 'Hasta portalı: mikroservis mimarisi', { w: 640, h: 36, style: { align: 'left' } });
+  N('text', 40, 38, 'Örnek diyagram. Üzerinde deneyin ya da Dosya › Yeni ile boş bir sayfa açın.', { w: 640, h: 22, style: { align: 'left', fontSize: 12, fontColor: '#5b6573' } });
+  const user = N('user', 40, 240, 'Kullanıcı'), web = N('browser', 170, 240, 'Web / Mobil'), gw = N('gateway', 310, 240, 'API Gateway'), auth = N('lock', 310, 96, 'Kimlik servisi');
+  const s1 = N('rounded', 480, 140, 'Hasta servisi', { w: 150, h: 56, style: blue }), s2 = N('rounded', 480, 240, 'Randevu servisi', { w: 150, h: 56, style: blue }), s3 = N('rounded', 480, 340, 'Fatura servisi', { w: 150, h: 56, style: blue });
+  const d1 = N('database', 684, 140, 'Hasta DB'), d2 = N('database', 684, 240, 'Randevu DB'), d3 = N('database', 684, 340, 'Fatura DB');
+  const kf = N('queue', 527, 486, 'Kafka'), nt = N('mail', 700, 486, 'Bildirim servisi'), mon = N('monitor', 860, 240, 'İzleme');
+  const E = (a, b, text, st) => p.edges.push(mkEdge({ id: a.id, port: null }, { id: b.id, port: null }, { text, style: st }));
+  E(user, web); E(web, gw, 'HTTPS'); E(gw, auth, 'token', { dash: 'dashed' }); E(gw, s1); E(gw, s2); E(gw, s3);
+  E(s1, d1); E(s2, d2); E(s3, d3); E(s3, kf, 'olaylar', { dash: 'dashed' }); E(kf, nt); E(bd, mon, 'metrikler', { dash: 'dashed' });
+  return { name: 'Örnek diyagram', pages: [p], cur: 0, path: null, dirty: false, saved: false };
+}
+
+function init() {
+  $('#cv defs').insertAdjacentHTML('beforeend', SHADOW_DEF);
+  renderLib('');
+  let restored = null;
+  try { const j = JSON.parse(lsGet('kroki.doc') || 'null'); if (j && Array.isArray(j.pages) && j.pages.length) restored = j; } catch (e) { }
+  doc = restored ? { name: restored.name || 'Adsız diyagram', pages: restored.pages, cur: clamp(restored.cur | 0, 0, restored.pages.length - 1), path: restored.path || null, dirty: !!restored.dirty, saved: !!restored.saved } : sampleDoc();
+  nameEl.value = doc.name;
+  updateStatus();
+  req('scene', 'ovl', 'panel', 'pages', 'view');
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (svg.clientWidth > 80 && svg.clientHeight > 80) { pendingFit = false; fit(); } }));
+  initCaps();
+}
+init();
+
+})();
+</script>
+</body>
+</html>

@@ -57,14 +57,16 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javax.imageio.ImageIO;
 import tr.com.envapp.git.GitTabPane;
+import tr.com.envapp.kroki.KrokiPane;
 import tr.com.envapp.model.CredentialDTO;
 import tr.com.envapp.search.SearchPane;
 import tr.com.envapp.terminal.CommandPromptPane;
 import tr.com.envapp.token.TokenPane;
+import tr.com.envapp.vpn.VpnPane;
 
 public class EnvCredentialApp extends Application {
 
-  private static final String VERSION = "3.6.0";
+  private static final String VERSION = "3.9.0";
 
   private final ObservableList<CredentialDTO> data = FXCollections.observableArrayList();
   private final ObjectMapper objectMapper = new ObjectMapper();
@@ -73,6 +75,7 @@ public class EnvCredentialApp extends Application {
   private TableView<CredentialDTO> table;
   private CommandPromptPane commandPromptPane;
   private GitTabPane gitTabPane;
+  private VpnPane vpnPane;
 
   // TrayIcon referansı
   private TrayIcon trayIcon;
@@ -1171,11 +1174,27 @@ public class EnvCredentialApp extends Application {
     terminalTab.setClosable(false);
 
     Tab gitTab = new Tab("🔀 Git");
-    gitTabPane = new GitTabPane();
+    gitTabPane = new GitTabPane(VERSION);
     gitTab.setContent(gitTabPane);
     gitTab.setClosable(false);
 
-    TabPane tabPane = new TabPane(credTab, searchTab, tokenTab, terminalTab, gitTab);
+    Tab vpnTab = new Tab("🛡  VPN");
+    vpnPane = new VpnPane(VERSION);
+    vpnTab.setContent(vpnPane.build());
+    vpnTab.setClosable(false);
+
+    Tab krokiTab = new Tab("✏  Kroki");
+    KrokiPane krokiPane = new KrokiPane(VERSION);
+    krokiTab.setContent(krokiPane.build());
+    krokiTab.setClosable(false);
+    // WebView ağır: sayfa yalnızca sekme ilk açıldığında yüklenir
+    krokiTab.setOnSelectionChanged(ev -> {
+      if (krokiTab.isSelected()) {
+        krokiPane.ensureLoaded();
+      }
+    });
+
+    TabPane tabPane = new TabPane(credTab, searchTab, tokenTab, terminalTab, gitTab, vpnTab, krokiTab);
     tabPane.setTabMinHeight(32);
     tabPane.setTabMinWidth(120);
     VBox.setVgrow(tabPane, Priority.ALWAYS);
@@ -1279,6 +1298,9 @@ public class EnvCredentialApp extends Application {
         } catch (Exception ignored) {}
         commandPromptPane.shutdown();
         gitTabPane.shutdown(); // EKLENEN SATIR: Git işlemlerini de öldür
+        if (vpnPane != null) {
+          vpnPane.shutdown(); // VPN betik süreçlerini ve dinleyicileri kapat
+        }
         Platform.exit();
       });
 

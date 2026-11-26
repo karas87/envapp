@@ -7,7 +7,7 @@
   <parent>
     <groupId>tr.com.envapp</groupId>
     <artifactId>envapp</artifactId>
-    <version>3.6.0</version>
+    <version>3.9.0</version>
   </parent>
 
   <groupId>tr.com.envapp.envcore</groupId>
@@ -28,6 +28,11 @@
     <dependency>
       <groupId>org.openjfx</groupId>
       <artifactId>javafx-fxml</artifactId>
+      <version>21.0.6</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-web</artifactId>
       <version>21.0.6</version>
     </dependency>
     <dependency>
@@ -78,6 +83,12 @@
 
   <build>
     <plugins>
+      <!-- JUnit 5 testleri için Surefire 3.x gerekir -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.6</version>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

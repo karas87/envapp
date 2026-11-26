@@ -1,0 +1,30 @@
+{
+  "_aciklama": "FortiClient 7.4.3 (Electron) REMOTE ACCESS ekrani, 29.10.2026 olcumu. cx/cy = pencere sol-ust kosesine gore MANTIKSAL piksel (%100 olcek, pencere 883x704); betik pencerenin DPI'ina gore olcekler.",
+  "connect": [
+    { "type": "focus" },
+    { "type": "click", "cx": 473, "cy": 409 },
+    { "type": "sleep", "ms": 400 },
+    { "type": "type",  "text": "$TUNNEL" },
+    { "type": "keys",  "keys": "{ENTER}" },
+    { "type": "sleep", "ms": 500 },
+    { "type": "click", "cx": 473, "cy": 440 },
+    { "type": "keys",  "keys": "^a" },
+    { "type": "type",  "text": "$USER" },
+    { "type": "click", "cx": 473, "cy": 470 },
+    { "type": "keys",  "keys": "^a" },
+    { "type": "type",  "text": "$PASS" },
+    { "type": "sleep", "ms": 300 },
+    { "type": "click", "cx": 433, "cy": 533 }
+  ],
+  "otp": [
+    { "type": "focus" },
+    { "type": "click", "cx": 473, "cy": 499 },
+    { "type": "keys",  "keys": "^a" },
+    { "type": "type",  "text": "$OTP" },
+    { "type": "keys",  "keys": "{ENTER}" }
+  ],
+  "disconnect": [
+    { "type": "focus" },
+    { "type": "click", "cx": 439, "cy": 556 }
+  ]
+}

@@ -39,6 +39,8 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import tr.com.envapp.model.GitProjectDTO;
+import tr.com.envapp.vpn.PhoneLinkOtpSource;
+import tr.com.envapp.vpn.PowerShellRunner;
 
 public class GitTabPane extends BorderPane {
 
@@ -60,13 +62,23 @@ public class GitTabPane extends BorderPane {
   private final Button mvnCleanInstall4CBtn;
   private final Button mvnCleanInstall4CSkipTestsBtn;
   private final Button yarnInstallBtn;
+  private final CookieFilePane cookieFilePane;
+  private final PowerShellRunner otpRunner;
+  private final PhoneLinkOtpSource phoneLink;
 
   private volatile boolean stopRequested = false;
   private volatile Process currentProcess = null;
   private final List<Process> activeProcesses = Collections.synchronizedList(new ArrayList<>());
 
   public GitTabPane() {
+    this(null);
+  }
+
+  /** @param appVersion Phone Link SMS dinleyici betiklerinin çıkarıldığı klasör adı için (VpnPane ile aynı) */
+  public GitTabPane(String appVersion) {
     setPadding(new Insets(10));
+    otpRunner = new PowerShellRunner(appVersion);
+    phoneLink = new PhoneLinkOtpSource(otpRunner, msg -> runOnFx(() -> logToConsole("  [sms] " + msg)));
 
     // --- ÜST KISIM: Klasör Seçimi ve Ana Checkbox ---
     VBox topVBox = new VBox(5);
@@ -283,10 +295,17 @@ public class GitTabPane extends BorderPane {
     stopBtn.setOnMouseExited(e -> stopBtn.setStyle("-fx-background-color: #a31515; -fx-text-fill: #e0e0e0; -fx-font-size: 13px; -fx-padding: 3 8 3 8; -fx-background-radius: 4; -fx-cursor: hand;"));
     stopBtn.setOnAction(e -> stopCurrentExecution());
 
+    // --- Stash cookie dosyası (git http.cookiefile + Jenkins credential) ---
+    cookieFilePane = new CookieFilePane(
+        msg -> runOnFx(() -> logToConsole(msg)),
+        msg -> runOnFx(() -> showToast(msg)),
+        phoneLink,
+        () -> getScene() == null ? null : getScene().getWindow());
+
     Region spacer = new Region();
     VBox.setVgrow(spacer, Priority.ALWAYS);
 
-    rightBox.getChildren().addAll(fetchBtn, pullBtn, checkoutWithbranchInputBox, checkoutReleaseBtn, checkoutReleaseAndPullBtn, buildCommandsBox, spacer, clearBtn, stopBtn);
+    rightBox.getChildren().addAll(fetchBtn, pullBtn, checkoutWithbranchInputBox, checkoutReleaseBtn, checkoutReleaseAndPullBtn, buildCommandsBox, cookieFilePane, spacer, clearBtn, stopBtn);
     //setRight(rightBox);
 
     consoleOutput.setWrapText(false);
@@ -316,6 +335,11 @@ public class GitTabPane extends BorderPane {
   }
 
   public void shutdown() {
+    try {
+      phoneLink.cancel();
+      otpRunner.shutdownAll();
+    } catch (RuntimeException ignored) {
+    }
     killProcessTree(currentProcess);
     synchronized (activeProcesses) {
       for (Process p : new ArrayList<>(activeProcesses)) {
@@ -346,7 +370,7 @@ public class GitTabPane extends BorderPane {
     }
   }
 
-  private Button createStyledButton(String text, javafx.event.EventHandler<javafx.event.ActionEvent> event) {
+  static Button createStyledButton(String text, javafx.event.EventHandler<javafx.event.ActionEvent> event) {
     Button btn = new Button(text);
     btn.setMaxWidth(Double.MAX_VALUE);
     btn.setOnAction(event);
@@ -663,6 +687,15 @@ public class GitTabPane extends BorderPane {
     consoleOutput.appendText(message + "\n");
   }
 
+  private static void runOnFx(Runnable r) {
+    if (Platform.isFxApplicationThread()) {
+      r.run();
+    } else {
+      Platform.runLater(r);
+    }
+  }
+
+
   private void copyToClipboard(String text, String fieldName) {
     if (text == null) return;
     Platform.runLater(() -> {
@@ -674,13 +707,16 @@ public class GitTabPane extends BorderPane {
   }
 
   private void showToast(String message) {
-    javafx.stage.Stage appStage = (javafx.stage.Stage) projectTableView.getScene().getWindow();
+    if (projectTableView.getScene() == null || !(projectTableView.getScene().getWindow() instanceof javafx.stage.Stage appStage)) {
+      return;
+    }
 
     javafx.stage.Popup popup = new javafx.stage.Popup();
 
+    boolean bad = message.startsWith("✖") || message.startsWith("⚠");
     Label label = new Label(message);
     label.setStyle(
-        "-fx-background-color: #27ae60;" +
+        "-fx-background-color: " + (bad ? "#c0392b" : "#27ae60") + ";" +
         "-fx-text-fill: white;" +
         "-fx-font-size: 13px;" +
         "-fx-font-weight: bold;" +
@@ -698,7 +734,7 @@ public class GitTabPane extends BorderPane {
     popup.setY(y);
 
     javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(
-        javafx.util.Duration.seconds(1.5)
+        javafx.util.Duration.seconds(bad ? 3 : 1.5)
     );
     pause.setOnFinished(e -> popup.hide());
     pause.play();

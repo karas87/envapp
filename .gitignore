@@ -1,5 +1,18 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
+
+### Kullaniciya ozel veri (sifreler, VPN sahalari, terminal config, arama indexi) ###
+data/
+
+### Calistirilabilir jar kopyasi (proje kokunde, data/ klasorunun yaninda) ###
+/envapp-*.jar
+
+### Yerel notlar ve ekran goruntuleri (kullanici adi, sunucu adlari, IP iceriyor) ###
+/docs/vpn-spike/
+/docs/envapp-durum-*.md
+
+### Build ciktisi (maven-shade) ###
+envcore/dependency-reduced-pom.xml
 !**/src/main/**/target/
 !**/src/test/**/target/
 
